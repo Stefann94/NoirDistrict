@@ -22,6 +22,12 @@ export default defineConfig({
       // Mesaj pe WhatsApp-ul lui Orlando la fiecare programare / anulare / reprogramare.
       CALLMEBOT_PHONE: envField.string({ context: 'server', access: 'secret', optional: true }),
       CALLMEBOT_APIKEY: envField.string({ context: 'server', access: 'secret', optional: true }),
+      // WhatsApp oficial (Meta Cloud API): tokenul utilizatorului de sistem, ID-ul numărului de pe care
+      // pleacă mesajele și App Secret (verifică semnătura webhook-ului). Opțional: ID-ul contului WhatsApp.
+      WHATSAPP_TOKEN: envField.string({ context: 'server', access: 'secret', optional: true }),
+      WHATSAPP_PHONE_NUMBER_ID: envField.string({ context: 'server', access: 'secret', optional: true }),
+      WHATSAPP_APP_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
+      WHATSAPP_WABA_ID: envField.string({ context: 'server', access: 'secret', optional: true }),
       // Parola paginii de administrare (/admin) și cheia cu care Vercel pornește mementourile zilnice.
       ADMIN_PASSWORD: envField.string({ context: 'server', access: 'secret', optional: true }),
       CRON_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),

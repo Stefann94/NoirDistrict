@@ -75,10 +75,13 @@ const range = (b: { starts_at: string; ends_at: string }) => `${hour.format(new 
     <header class="admin-top">
       <p class="admin-brand">{business.name} <span>Programări</span></p>
       {logged && (
-        <form method="post" action="/api/admin/">
-          <input type="hidden" name="action" value="logout" />
-          <button class="admin-link" type="submit">Ieși</button>
-        </form>
+        <div class="admin-top-links">
+          <a class="admin-link" href="/admin/whatsapp/">WhatsApp</a>
+          <form method="post" action="/api/admin/">
+            <input type="hidden" name="action" value="logout" />
+            <button class="admin-link" type="submit">Ieși</button>
+          </form>
+        </div>
       )}
     </header>
 

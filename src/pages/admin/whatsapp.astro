@@ -1,0 +1,138 @@
+---
+// Administrare → WhatsApp: starea legăturii cu WhatsApp-ul oficial (Meta), crearea șabloanelor,
+// datele de pus în Meta pentru webhook și un mesaj de test către Orlando.
+import { Font } from 'astro:assets';
+import '../../styles/global.css';
+import '../../styles/admin.css';
+import { business } from '../../data/business';
+import { isAdmin } from '../../lib/admin-auth';
+import { sameOrigin } from '../../lib/booking-server';
+import { appSecret, prepare, sendTemplate, status, verifyToken, waConfig } from '../../lib/whatsapp';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+
+if (!(await isAdmin(Astro.cookies))) return Astro.redirect('/admin/', 303);
+
+const back = (ok: boolean, text: string) => Astro.redirect(`${Astro.url.pathname}?${ok ? 'ok' : 'eroare'}=${encodeURIComponent(text)}`, 303);
+
+if (Astro.request.method === 'POST') {
+  if (!sameOrigin(Astro.request, Astro.url)) return new Response('Cerere nepermisă.', { status: 403 });
+  const action = String((await Astro.request.formData()).get('action') ?? '');
+  try {
+    if (action === 'prepare') {
+      const { created, failed } = await prepare(Astro.url.origin);
+      if (failed.length) return back(false, `Nu s-au creat: ${failed.join(' | ')}`);
+      return back(true, created.length ? `Trimise la Meta spre aprobare: ${created.length} șabloane.` : 'Totul era deja pregătit.');
+    }
+    if (action === 'test') {
+      await sendTemplate('new', ['azi (mesaj de test)', 'Test', 'Test', '-', 'niciodată, e doar un test'], { quick: ['test', 'test'], url: 'test/' });
+      return back(true, 'Mesajul de test a plecat. Apasă „Confirmă” în WhatsApp: dacă primești „Merge!”, totul funcționează.');
+    }
+  } catch (error) {
+    return back(false, (error as Error).message);
+  }
+  return back(false, 'Acțiune necunoscută.');
+}
+
+const q = Astro.url.searchParams;
+const flash = q.get('ok') ? { ok: true, text: q.get('ok')! } : q.get('eroare') ? { ok: false, text: q.get('eroare')! } : null;
+
+const has = { token: !!waConfig(), secret: !!appSecret() };
+let info: Awaited<ReturnType<typeof status>> = null;
+let problem = '';
+if (has.token) {
+  try {
+    info = await status();
+  } catch (error) {
+    problem = (error as Error).message;
+  }
+}
+const verify = await verifyToken();
+const webhook = new URL('/api/whatsapp/', Astro.url.origin).href;
+const TEMPLATE_STATE: Record<string, string> = {
+  APPROVED: '✓ aprobat',
+  PENDING: 'în verificare la Meta',
+  REJECTED: '✕ respins',
+  PAUSED: 'pus pe pauză de Meta',
+  DISABLED: 'dezactivat',
+  LIPSĂ: 'lipsește',
+};
+const ready = info?.templates.every((t) => t.status === 'APPROVED');
+---
+
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <title>WhatsApp · {business.name}</title>
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <Font cssVariable="--font-display" preload />
+  </head>
+  <body class="admin">
+    <header class="admin-top">
+      <p class="admin-brand">{business.name} <span>WhatsApp</span></p>
+      <a class="admin-link" href="/admin/">Programări</a>
+    </header>
+
+    <main class="admin-main">
+      {flash && <p class:list={['admin-flash', { 'is-error': !flash.ok }]} role="status">{flash.text}</p>}
+
+      <section class="admin-card wa-card">
+        <h1>Legătura cu WhatsApp</h1>
+        <dl class="confirm-details">
+          <div><dt>Token</dt><dd>{has.token ? '✓ setat' : '✕ lipsește WHATSAPP_TOKEN sau WHATSAPP_PHONE_NUMBER_ID'}</dd></div>
+          <div><dt>App Secret</dt><dd>{has.secret ? '✓ setat' : '✕ lipsește WHATSAPP_APP_SECRET'}</dd></div>
+          {info && <div><dt>Număr</dt><dd>{info.phone} · {info.verifiedName}</dd></div>}
+          {info && <div><dt>Calitate</dt><dd>{info.quality ?? '-'}</dd></div>}
+        </dl>
+        {problem && <p class="admin-flash is-error">Meta a răspuns: {problem}</p>}
+        {!has.token && <p>Până se pun cheile în Vercel, mesajele către Orlando pleacă prin CallMeBot și email, ca înainte.</p>}
+      </section>
+
+      {info && (
+        <section class="admin-card wa-card">
+          <h2>Șabloanele mesajelor</h2>
+          <p>Meta aprobă fiecare șablon (de obicei în câteva minute). Până atunci, mesajele pleacă prin CallMeBot.</p>
+          <dl class="confirm-details">
+            {info.templates.map((t) => (
+              <div><dt>{t.name.replace('noir_', '').replaceAll('_', ' ')}</dt><dd>{TEMPLATE_STATE[t.status] ?? t.status}{t.reason && ` – ${t.reason}`}</dd></div>
+            ))}
+          </dl>
+          <form method="post">
+            <input type="hidden" name="action" value="prepare" />
+            <button class="admin-btn admin-btn-primary" type="submit">Pregătește WhatsApp (creează șabloanele lipsă)</button>
+          </form>
+          {ready && (
+            <form method="post">
+              <input type="hidden" name="action" value="test" />
+              <button class="admin-btn" type="submit">Trimite un mesaj de test lui {business.owner}</button>
+            </form>
+          )}
+        </section>
+      )}
+
+      {verify && (
+        <section class="admin-card wa-card">
+          <h2>Webhook (se pune o dată în Meta)</h2>
+          <p>developers.facebook.com → aplicația → Use cases → Customize → Configuration → Webhook → Edit:</p>
+          <dl class="confirm-details">
+            <div><dt>Callback URL</dt><dd><code>{webhook}</code></dd></div>
+            <div><dt>Verify token</dt><dd><code>{verify}</code></dd></div>
+            <div><dt>Câmp</dt><dd>la „Webhook fields”, abonează <code>messages</code></dd></div>
+          </dl>
+        </section>
+      )}
+    </main>
+
+    <script>
+      document.querySelectorAll<HTMLFormElement>('form[method="post"]').forEach((f) =>
+        f.addEventListener('submit', () => (f.querySelector('button')!.disabled = true)),
+      );
+    </script>
+  </body>
+</html>

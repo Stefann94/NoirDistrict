@@ -89,6 +89,15 @@ body.admin { padding-bottom: 3rem; }
   cursor: pointer;
 }
 
+.admin-top-links { display: flex; align-items: center; gap: 1rem; }
+
+/* Pagina WhatsApp */
+.wa-card { display: grid; gap: 0.875rem; }
+.wa-card h1, .wa-card h2 { margin: 0; }
+.wa-card h2 { font-size: 1.125rem; }
+.wa-card > p { color: var(--muted); font-size: 0.9375rem; }
+.wa-card code { overflow-wrap: anywhere; user-select: all; }
+
 /* Navigare pe zile */
 .admin-days { display: flex; align-items: center; gap: 0.5rem; }
 .admin-arrow {

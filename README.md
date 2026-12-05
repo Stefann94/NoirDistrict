@@ -114,12 +114,24 @@ doar de pe server (cheia `service_role` nu ajunge niciodată în browser; tabele
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API → `service_role` (secretă) |
 | `GMAIL_USER` | adresa Gmail a frizeriei |
 | `GMAIL_APP_PASSWORD` | Google → Securitate → Verificare în doi pași → Parole pentru aplicații |
-| `CALLMEBOT_PHONE` / `CALLMEBOT_APIKEY` | numărul lui Orlando (+40…) și cheia CallMeBot (pașii mai jos) |
+| `CALLMEBOT_PHONE` / `CALLMEBOT_APIKEY` | numărul lui Orlando (+40…) și cheia CallMeBot (pașii mai jos) — rezervă pentru WhatsApp-ul oficial |
+| `WHATSAPP_TOKEN` | Meta Business → Settings → System users → `noir-district-site` → Generate token (Never; `whatsapp_business_messaging`, `whatsapp_business_management`) |
+| `WHATSAPP_PHONE_NUMBER_ID` | developers.facebook.com → aplicația → WhatsApp → numărul de pe care pleacă mesajele |
+| `WHATSAPP_APP_SECRET` | developers.facebook.com → aplicația → App settings → Basic → App secret |
+| `WHATSAPP_WABA_ID` | opțional: ID-ul contului WhatsApp (altfel se află singur din token) |
 | `ADMIN_PASSWORD` | parola paginii /admin/ |
 | `CRON_SECRET` | un text lung, aleatoriu: doar Vercel poate porni mementourile |
 
 **Activare CallMeBot (o dată, de pe telefonul lui Orlando):** salvează **+34 644 51 95 23**, trimite-i pe
 WhatsApp `I allow callmebot to send me messages` și primești cheia („Your APIKEY is …”).
+
+**WhatsApp oficial (Meta Cloud API):** cererea nouă ajunge la Orlando ca mesaj-șablon cu butoanele
+**Confirmă**, **Refuză** (cere „Sigur?”) și **Deschide cererea**. Apăsarea ajunge la `/api/whatsapp/`
+(webhook semnat cu App Secret, acceptat doar de pe numărul lui Orlando), care face acțiunea, trimite
+emailul clientului și îi răspunde lui Orlando. Pregătirea se face din **/admin/whatsapp/**: creează
+șabloanele (aprobate de Meta), arată adresa și cheia de webhook de pus în Meta și trimite un mesaj de test.
+Până sunt aprobate șabloanele (sau dacă Meta nu răspunde), mesajele pleacă prin CallMeBot. Codul:
+`src/lib/whatsapp.ts`, `src/pages/api/whatsapp.ts`, `src/pages/admin/whatsapp.astro`.
 
 **Local:** fără chei, `npm run dev` folosește o bază simulată, iar emailurile și WhatsApp-ul apar în
 consolă. Parola locală pentru /admin/ se pune în `.env` (`ADMIN_PASSWORD=…`; fișierul nu se urcă pe GitHub).

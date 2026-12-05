@@ -3,7 +3,7 @@ import { business, serviceGroups } from '../data/business';
 import { SITE_URL } from '../data/site.mjs';
 import { store, type Booking, type Interval } from './store';
 import { addDays, freeSlots, local, toInstant, toMinutes, type Busy, type SlotRules } from './schedule';
-import { emailClient, notifyOrlando, orlandoText } from './notify';
+import { emailClient, notifyOrlando } from './notify';
 
 export const rules: SlotRules = { hours: business.hours, slotMinutes: business.slotMinutes, leadMinutes: 30 };
 /** Clientul poate anula singur o programare confirmată cu cel puțin atâtea minute înainte. */
@@ -31,7 +31,7 @@ export function pendingUntil(startsAt: string, now = Date.now()) {
 export async function sweepExpired() {
   const expired = await store().expireDue(new Date().toISOString());
   await Promise.all(
-    expired.map((b) => Promise.all([emailClient('expired', b, manageUrl(SITE_URL, b.token)), notifyOrlando(orlandoText('expired', b))])),
+    expired.map((b) => Promise.all([emailClient('expired', b, manageUrl(SITE_URL, b.token)), notifyOrlando('expired', b)])),
   );
   return expired.length;
 }
@@ -78,6 +78,35 @@ export function canCancel(b: Booking) {
   if (b.status === 'pending') return left > 0;
   return b.status === 'confirmed' && left >= CHANGE_LIMIT_MINUTES * 60_000;
 }
+
+/** Ce poate face Orlando cu o cerere / programare (din pagina de confirmare sau din butoanele WhatsApp). */
+export const ORLANDO_MOVES = {
+  confirm: { from: ['pending'], to: 'confirmed' },
+  decline: { from: ['pending'], to: 'declined' },
+  cancel: { from: ['confirmed'], to: 'cancelled' },
+} as const;
+export type OrlandoAction = keyof typeof ORLANDO_MOVES;
+
+/**
+ * Orlando confirmă / refuză / anulează. Se face o singură dată (atomic), doar pentru o oră care n-a trecut;
+ * clientul primește emailul potrivit. `null` = nu s-a schimbat nimic (starea era deja alta).
+ */
+export async function orlandoDecides(b: Booking, action: OrlandoAction, origin: string) {
+  if (Date.parse(b.starts_at) <= Date.now()) return null;
+  const move = ORLANDO_MOVES[action];
+  const updated = await store().decide(b.id, [...move.from], move.to);
+  if (!updated) return null;
+  const emailed = await emailClient(move.to, updated, manageUrl(origin, updated.token));
+  return { booking: updated, emailed };
+}
+
+export const STATUS_LABEL: Record<Booking['status'], string> = {
+  pending: 'Așteaptă răspunsul tău',
+  confirmed: 'Confirmată',
+  declined: 'Refuzată',
+  cancelled: 'Anulată',
+  expired: 'Expirată (n-ai răspuns la timp)',
+};
 
 /** Linkul clientului (vede programarea și o poate anula). */
 export const manageUrl = (origin: string, token: string) => new URL(`/programare/${token}/`, origin).href;

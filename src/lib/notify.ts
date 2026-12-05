@@ -1,13 +1,14 @@
 // Notificări (doar pe server):
 //   - email către client: cerere primită, confirmată, refuzată, expirată, anulată, memento (de pe Gmail-ul frizeriei);
 //   - către Orlando: cerere nouă (cu linkul de confirmare), anulare, cerere expirată — pe WhatsApp
-//     (CallMeBot) și, ca rezervă, pe emailul frizeriei.
+//     (oficial, cu butoane; rezervă: CallMeBot) și pe emailul frizeriei.
 // Fiecare trimitere are o a doua încercare. Local, fără chei, mesajele apar doar în consolă.
 import nodemailer, { type Transporter } from 'nodemailer';
 import { getSecret } from 'astro:env/server';
 import { business, fullAddress, mapsHref, telHref } from '../data/business';
 import type { Booking } from './store';
 import { TIME_ZONE } from './schedule';
+import { sendTemplate, type OrlandoKind } from './whatsapp';
 
 const when = new Intl.DateTimeFormat('ro-RO', { timeZone: TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' });
 const hour = new Intl.DateTimeFormat('ro-RO', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -56,12 +57,29 @@ export async function whatsappOrlando(text: string) {
 }
 
 /**
- * Anunță-l pe Orlando pe ambele căi: WhatsApp (CallMeBot) și email pe adresa frizeriei (aceeași de pe
- * care pleacă emailurile). Dacă una pică sau nu e configurată, cealaltă tot ajunge.
+ * Anunță-l pe Orlando: pe WhatsApp (oficial, cu butoane; dacă nu merge, prin CallMeBot) și pe emailul
+ * frizeriei (aceeași adresă de pe care pleacă emailurile). Dacă o cale pică, cealaltă tot ajunge.
+ * La o cerere nouă, `link` e pagina din care o confirmă sau o refuză.
  */
-export async function notifyOrlando(text: string) {
-  const [whatsapp, email] = await Promise.all([whatsappOrlando(text), emailOrlando(text)]);
-  return whatsapp || email;
+export async function notifyOrlando(kind: OrlandoKind, b: Booking, link?: string) {
+  const text = orlandoText(kind, b, link);
+  const whatsapp = async () => (await officialWhatsapp(kind, b)) || whatsappOrlando(text);
+  const [sent, email] = await Promise.all([whatsapp(), emailOrlando(text)]);
+  return sent || email;
+}
+
+/** Mesajul-șablon aprobat de Meta. Fals dacă WhatsApp-ul oficial nu e configurat sau trimiterea a eșuat. */
+async function officialWhatsapp(kind: OrlandoKind, b: Booking) {
+  const params = [describeWhen(b.starts_at), `${b.service} (${b.price} lei)`, b.name, b.phone];
+  try {
+    if (kind !== 'new') return await sendTemplate(kind, params);
+    params.push(b.expires_at ? describeWhen(b.expires_at) : 'confirmi');
+    // Butoanele poartă cheia cererii: apăsarea ajunge la /api/whatsapp/, care știe ce cerere e.
+    return await sendTemplate(kind, params, { quick: [`ok:${b.admin_token}`, `no:${b.admin_token}`], url: `${b.admin_token}/` });
+  } catch (error) {
+    console.error('WhatsApp oficial nu a trimis mesajul (trec pe CallMeBot):', error);
+    return false;
+  }
 }
 
 async function emailOrlando(text: string) {
@@ -78,8 +96,6 @@ async function emailOrlando(text: string) {
     return false;
   }
 }
-
-type OrlandoKind = 'new' | 'cancelled' | 'expired';
 
 /** Mesajul pentru Orlando. La o cerere nouă, `link` e pagina din care o confirmă sau o refuză. */
 export function orlandoText(kind: OrlandoKind, b: Booking, link?: string) {

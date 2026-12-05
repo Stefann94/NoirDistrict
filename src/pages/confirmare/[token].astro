@@ -7,9 +7,9 @@ import { Font } from 'astro:assets';
 import '../../styles/global.css';
 import '../../styles/admin.css';
 import { business } from '../../data/business';
-import { store, NotConfigured, type Booking, type Status } from '../../lib/store';
-import { isToken, manageUrl, sameOrigin, sweepExpired } from '../../lib/booking-server';
-import { describeWhen, emailClient } from '../../lib/notify';
+import { store, NotConfigured, type Booking } from '../../lib/store';
+import { isToken, orlandoDecides, ORLANDO_MOVES, sameOrigin, STATUS_LABEL, sweepExpired, type OrlandoAction } from '../../lib/booking-server';
+import { describeWhen } from '../../lib/notify';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
@@ -34,21 +34,12 @@ try {
 if (Astro.request.method === 'POST' && booking) {
   if (!sameOrigin(Astro.request, Astro.url)) return new Response('Cerere nepermisă.', { status: 403 });
   const action = String((await Astro.request.formData()).get('action') ?? '');
-  const moves: Record<string, [Status[], Status, 'confirmed' | 'declined' | 'cancelled']> = {
-    confirm: [['pending'], 'confirmed', 'confirmed'],
-    decline: [['pending'], 'declined', 'declined'],
-    cancel: [['confirmed'], 'cancelled', 'cancelled'],
-  };
   let result = 'nimic';
-  // O programare a cărei oră a trecut nu se mai confirmă / anulează.
-  if (moves[action] && Date.parse(booking.starts_at) > Date.now()) {
-    const [from, to, email] = moves[action];
+  // O programare a cărei oră a trecut nu se mai confirmă / anulează (verificat în orlandoDecides).
+  if (action in ORLANDO_MOVES) {
     try {
-      const updated = await store().decide(booking.id, from, to);
-      if (updated) {
-        const sent = await emailClient(email, updated, manageUrl(Astro.url.origin, updated.token));
-        result = `${action}${sent ? '' : '-fara-email'}`;
-      }
+      const done = await orlandoDecides(booking, action as OrlandoAction, Astro.url.origin);
+      if (done) result = `${action}${done.emailed ? '' : '-fara-email'}`;
     } catch (error) {
       console.error('Confirmare – acțiune:', error);
       result = 'eroare';
@@ -75,13 +66,7 @@ const emailFailed = r.endsWith('-fara-email');
 
 const left = booking ? Date.parse(booking.starts_at) - Date.now() : 0;
 const past = left <= 0;
-const STATE: Record<Status, string> = {
-  pending: 'Așteaptă răspunsul tău',
-  confirmed: 'Confirmată',
-  declined: 'Refuzată',
-  cancelled: 'Anulată',
-  expired: 'Expirată (n-ai răspuns la timp)',
-};
+const STATE = STATUS_LABEL;
 const digits = booking?.phone.replace(/\D/g, '') ?? '';
 ---
 
