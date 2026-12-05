@@ -139,8 +139,19 @@ export function clientIp(request: Request, clientAddress?: () => string) {
   }
 }
 
-/** Cererile care schimbă date trebuie să vină de pe site-ul nostru. */
+/**
+ * Cererile care schimbă date trebuie să vină de pe site-ul nostru. Paginile private au
+ * „Referrer-Policy: no-referrer”, iar atunci browserul trimite „Origin: null”: decide Sec-Fetch-Site.
+ */
 export const sameOrigin = (request: Request, url: URL) => {
   const origin = request.headers.get('origin');
-  return !origin || new URL(origin).host === url.host;
+  if (!origin) return true;
+  if (origin !== 'null') {
+    try {
+      return new URL(origin).host === url.host;
+    } catch {
+      return false;
+    }
+  }
+  return request.headers.get('sec-fetch-site') === 'same-origin';
 };
