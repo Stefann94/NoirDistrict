@@ -81,6 +81,8 @@ interface Store {
   blocks(from: string, to: string): Promise<Block[]>;
   addBlock(b: Omit<Block, 'id'>): Promise<void>;
   removeBlock(id: string): Promise<void>;
+  /** Șterge definitiv programările și orele blocate terminate înainte de `before` (păstrare limitată). Întoarce câte programări. */
+  purge(before: string): Promise<number>;
 }
 
 /* ---------------- Supabase ---------------- */
@@ -150,6 +152,11 @@ function supabaseStore(db: SupabaseClient): Store {
     },
     async removeBlock(id) {
       must(await db.from('blocks').delete().eq('id', id));
+    },
+    async purge(before) {
+      const gone = must(await db.from('bookings').delete().lt('ends_at', before).select('id')) as { id: string }[];
+      must(await db.from('blocks').delete().lt('ends_at', before));
+      return gone.length;
     },
   };
 }
@@ -226,6 +233,14 @@ function memoryStore(): Store {
     async removeBlock(id) {
       const i = blocks.findIndex((b) => b.id === id);
       if (i >= 0) blocks.splice(i, 1);
+    },
+    async purge(before) {
+      const keep = bookings.filter((b) => b.ends_at >= before);
+      const gone = bookings.length - keep.length;
+      bookings.splice(0, bookings.length, ...keep);
+      const keepBlocks = blocks.filter((b) => b.ends_at >= before);
+      blocks.splice(0, blocks.length, ...keepBlocks);
+      return gone;
     },
   };
 }

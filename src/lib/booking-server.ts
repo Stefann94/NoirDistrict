@@ -8,6 +8,8 @@ import { emailClient, notifyOrlando } from './notify';
 export const rules: SlotRules = { hours: business.hours, slotMinutes: business.slotMinutes, leadMinutes: 30 };
 /** Clientul poate anula singur o programare confirmată cu cel puțin atâtea minute înainte. */
 export const CHANGE_LIMIT_MINUTES = 120;
+/** Cât păstrăm datele unei programări după ce a trecut (apoi se șterg automat; vezi politica de confidențialitate). */
+export const RETENTION_MONTHS = 12;
 /** Cât ține ora rezervată o cerere pe care Orlando n-a confirmat-o încă. */
 export const PENDING_HOURS = 12;
 

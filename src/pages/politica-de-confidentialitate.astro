@@ -1,9 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
 import { business, fullAddress, telHref } from '../data/business';
+import { RETENTION_MONTHS } from '../lib/booking-server';
 
 const title = 'Politica de confidențialitate';
-const description = `Cum tratează ${business.name} datele personale ale vizitatorilor site-ului.`;
+const description = `Ce date personale colectează ${business.name} la programările online, de ce, cât le păstrează și cum le poți șterge.`;
+// Adresa la care ne scriu clienții despre datele lor (aceeași de pe care pleacă emailurile de programare).
+const contactEmail = 'noirdistrict.orlando@gmail.com';
+const updated = '5 decembrie 2026';
 ---
 
 <Base
@@ -13,20 +17,79 @@ const description = `Cum tratează ${business.name} datele personale ale vizitat
 >
   <article class="container page-head prose">
     <h1 data-split>Politica de confidențialitate</h1>
-    <!-- TODO: de completat cu datele firmei (denumire, CUI) înainte de lansare -->
+    <p>Ultima actualizare: {updated}.</p>
+
+    <h2>Cine suntem</h2>
+    <!-- TODO: de adăugat denumirea firmei și CUI-ul, când le primim de la Orlando -->
     <p>
-      Acest site nu folosește cookie-uri, nu include scripturi de urmărire și nu colectează date personale prin
-      formulare.
+      Site-ul aparține frizeriei {business.name} ({business.owner}), {fullAddress}. Pentru orice întrebare despre datele tale
+      ne găsești la <a href={`mailto:${contactEmail}`}>{contactEmail}</a> sau la <a href={telHref}>{business.phoneDisplay}</a>.
     </p>
+
+    <h2>Ce date colectăm și de ce</h2>
+    <p>
+      <strong>Când faci o programare online</strong> ne lași numele, numărul de telefon și adresa de email, iar noi salvăm
+      serviciul, ziua și ora alese. Le folosim doar ca să-ți rezervăm ora, să ți-o confirmăm sau să te anunțăm dacă nu se
+      poate, să-ți trimitem un memento cu o zi înainte și să poți anula din linkul primit. Temeiul legal este art. 6 alin. (1)
+      lit. (b) din GDPR: datele sunt necesare pentru serviciul pe care ni-l ceri.
+    </p>
+    <p>
+      Îți scriem doar despre programarea ta. Nu trimitem reclame sau newslettere și nu folosim datele pentru publicitate.
+    </p>
+    <p>
+      <strong>Date tehnice.</strong> Ca să oprim abuzurile (de exemplu, sute de programări false), serverul folosește
+      pentru scurt timp adresa IP a cererii, fără s-o salveze în baza de date. Serviciul de găzduire poate păstra câteva zile
+      jurnale tehnice (adresa IP, pagina accesată), din motive de securitate. Temeiul legal este interesul nostru legitim de a
+      ține site-ul sigur (art. 6 alin. (1) lit. (f) din GDPR).
+    </p>
+
+    <h2>Cine vede datele</h2>
+    <p>
+      {business.owner} vede programarea ta (nume, telefon, email, serviciu, oră) și o primește pe WhatsApp și pe email, ca s-o
+      poată confirma. Pentru funcționarea site-ului folosim furnizori care prelucrează datele doar în numele nostru:
+      Vercel (găzduirea site-ului), Supabase (baza de date cu programări), Google (Gmail, pentru emailurile de programare),
+      Meta Platforms (WhatsApp Business, pentru mesajul către frizer) și CallMeBot (rezervă pentru același mesaj pe WhatsApp).
+      Nu vindem și nu dăm datele altcuiva.
+    </p>
+    <p>
+      Unii dintre acești furnizori pot prelucra date și în afara Uniunii Europene. În aceste cazuri, transferul se face cu
+      garanțiile cerute de GDPR (decizia de adecvare UE–SUA „Data Privacy Framework” sau clauze contractuale standard).
+    </p>
+
+    <h2>Cât păstrăm datele</h2>
+    <p>
+      Păstrăm o programare cel mult {RETENTION_MONTHS} luni după data ei, apoi o ștergem automat. Dacă ne ceri, o ștergem mai
+      devreme.
+    </p>
+
+    <h2>Cookie-uri</h2>
+    <p>
+      Site-ul nu folosește cookie-uri de urmărire, de analiză sau de publicitate. Există un singur cookie, strict necesar,
+      doar pentru pagina de administrare folosită de frizer. Browserul ține minte, doar pe durata vizitei, dacă ai văzut
+      animația de început și unde ai rămas pe pagină; aceste informații nu conțin date personale și nu ajung la noi.
+    </p>
+
+    <h2>Drepturile tale</h2>
+    <p>
+      Ai dreptul să afli ce date avem despre tine, să le corectezi, să ceri ștergerea lor, să restricționezi sau să te opui
+      prelucrării și să le primești într-un format pe care îl poți folosi în altă parte. Ne scrii la
+      <a href={`mailto:${contactEmail}`}>{contactEmail}</a> și îți răspundem în cel mult o lună. Dacă crezi că nu ți-am
+      respectat drepturile, poți depune o plângere la Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter
+      Personal (<a href="https://www.dataprotection.ro" rel="noopener">dataprotection.ro</a>).
+    </p>
+
+    <h2 id="stergerea-datelor">Cum îți ștergi datele</h2>
+    <p>
+      Trimite-ne un email la <a href={`mailto:${contactEmail}`}>{contactEmail}</a> sau sună-ne la
+      <a href={telHref}>{business.phoneDisplay}</a>, cu numele și numărul de telefon folosite la programare. Ștergem
+      programările tale și îți confirmăm, în cel mult o lună. O programare viitoare o poți anula oricând din linkul primit pe
+      email.
+    </p>
+
     <h2>Link-uri externe</h2>
     <p>
-      Butoanele pentru Google Maps, Waze, rețelele sociale și programarea online deschid servicii externe, care au
-      propriile politici de confidențialitate.
-    </p>
-    <h2>Contact</h2>
-    <p>
-      Pentru orice întrebare legată de datele personale ne poți contacta la <a href={telHref}>{business.phoneDisplay}</a>
-      sau la sediul din {fullAddress}.
+      Butoanele pentru Google Maps, Waze, WhatsApp și rețelele sociale deschid servicii externe, care au propriile politici de
+      confidențialitate.
     </p>
   </article>
 </Base>
