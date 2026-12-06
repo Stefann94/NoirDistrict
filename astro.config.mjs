@@ -1,16 +1,16 @@
 // @ts-check
 import { defineConfig, envField, fontProviders } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
-import vercel from '@astrojs/vercel';
+import netlify from '@astrojs/netlify';
 import { SITE_URL } from './src/data/site.mjs';
 
 export default defineConfig({
   site: SITE_URL,
   trailingSlash: 'always',
   // Site-ul rămâne static; doar rutele cu `export const prerender = false` (src/pages/api/) rulează
-  // pe server, ca funcții Vercel.
-  adapter: vercel(),
-  // Secrete, citite doar pe server (Vercel → Settings → Environment Variables). Nu ajung niciodată în browser.
+  // pe server, ca funcții Netlify. Pozele se optimizează la build (ca până acum), nu la cerere.
+  adapter: netlify({ imageCDN: false, devFeatures: false }),
+  // Secrete, citite doar pe server (Netlify → Project configuration → Environment variables). Nu ajung niciodată în browser.
   env: {
     schema: {
       // Baza de date (Supabase → Project Settings → API): adresa proiectului și cheia „service_role”.
@@ -28,7 +28,7 @@ export default defineConfig({
       WHATSAPP_PHONE_NUMBER_ID: envField.string({ context: 'server', access: 'secret', optional: true }),
       WHATSAPP_APP_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
       WHATSAPP_WABA_ID: envField.string({ context: 'server', access: 'secret', optional: true }),
-      // Parola paginii de administrare (/admin) și cheia cu care Vercel pornește mementourile zilnice.
+      // Parola paginii de administrare (/admin) și cheia cu care funcția programată pornește mementourile zilnice.
       ADMIN_PASSWORD: envField.string({ context: 'server', access: 'secret', optional: true }),
       CRON_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
     },

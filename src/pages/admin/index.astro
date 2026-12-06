@@ -45,7 +45,7 @@ if (logged) {
     });
     pending = upcoming.filter((b) => b.status === 'pending').length;
   } catch (error) {
-    dbError = error instanceof NotConfigured ? 'Baza de date nu e configurată (lipsesc cheile Supabase în Vercel).' : 'Nu am putut încărca programările.';
+    dbError = error instanceof NotConfigured ? 'Baza de date nu e configurată (lipsesc cheile Supabase în Netlify).' : 'Nu am putut încărca programările.';
     if (!(error instanceof NotConfigured)) console.error('Admin:', error);
   }
 }
@@ -91,7 +91,7 @@ const range = (b: { starts_at: string; ends_at: string }) => `${hour.format(new 
       {!configured ? (
         <section class="admin-card">
           <h1>Administrarea nu e activă</h1>
-          <p>Setează parola în Vercel → Settings → Environment Variables, cu numele <code>ADMIN_PASSWORD</code>, apoi redeploy.</p>
+          <p>Setează parola în Netlify → Project configuration → Environment variables, cu numele <code>ADMIN_PASSWORD</code>, apoi redeploy.</p>
         </section>
       ) : !logged ? (
         <section class="admin-card admin-login">

@@ -1,5 +1,5 @@
 // Autentificarea paginii de administrare (doar Orlando).
-// Parola stă în Vercel (ADMIN_PASSWORD). După login, browserul primește un cookie semnat
+// Parola stă în Netlify (ADMIN_PASSWORD). După login, browserul primește un cookie semnat
 // (HMAC-SHA256 cu parola drept cheie): nu poate fi falsificat, nu e accesibil din JavaScript,
 // expiră în 30 de zile, iar schimbarea parolei îl invalidează imediat.
 import type { AstroCookies } from 'astro';

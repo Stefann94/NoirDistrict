@@ -1,6 +1,7 @@
 // Adresa publică a site-ului: canonical, sitemap și Open Graph o preiau automat.
-// Pe Vercel se folosește domeniul de producție al proiectului (domeniul propriu, dacă e legat,
-// altfel adresa *.vercel.app). În rest (local), domeniul final.
-const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+// La build pe Netlify, URL e adresa principală a proiectului (domeniul propriu, dacă e legat,
+// altfel *.netlify.app). În rest (local), domeniul final.
+// Codul de pe server folosește valoarea din momentul build-ului (import.meta.env.SITE).
+const netlify = process.env.NETLIFY === 'true' ? process.env.URL : undefined;
 
-export const SITE_URL = vercel ? `https://${vercel}` : 'https://noirdistrict.ro';
+export const SITE_URL = netlify || 'https://ndobarbershop.ro';

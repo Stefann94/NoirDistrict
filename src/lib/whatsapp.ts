@@ -1,7 +1,7 @@
 // WhatsApp oficial (Meta WhatsApp Cloud API), doar pe server.
 // - Orlando primește cererile ca mesaj-șablon, cu butoanele Confirmă / Refuză / Deschide cererea.
 // - Apăsarea unui buton ajunge la /api/whatsapp/ (webhook semnat de Meta), care face acțiunea și îi răspunde.
-// Cheile stau în Vercel: WHATSAPP_TOKEN (utilizatorul de sistem, nu expiră), WHATSAPP_PHONE_NUMBER_ID,
+// Cheile stau în Netlify: WHATSAPP_TOKEN (utilizatorul de sistem, nu expiră), WHATSAPP_PHONE_NUMBER_ID,
 // WHATSAPP_APP_SECRET (verifică semnătura webhook-ului). Fără ele, site-ul folosește CallMeBot și emailul.
 import { getSecret } from 'astro:env/server';
 import { business } from '../data/business';
@@ -157,7 +157,7 @@ export async function status() {
 /** Abonează aplicația la contul WhatsApp (ca webhook-ul să primească apăsările) și creează șabloanele lipsă. */
 export async function prepare(origin: string) {
   const c = waConfig();
-  if (!c) throw new GraphError('Lipsesc WHATSAPP_TOKEN sau WHATSAPP_PHONE_NUMBER_ID în Vercel.');
+  if (!c) throw new GraphError('Lipsesc WHATSAPP_TOKEN sau WHATSAPP_PHONE_NUMBER_ID în Netlify.');
   const waba = await wabaId(c);
   await graph(`${waba}/subscribed_apps`, c.token, {});
   const existing = await graph<any>(`${waba}/message_templates?fields=name&limit=200`, c.token);

@@ -1,7 +1,7 @@
 // Cererea de programare: verifică totul din nou (nu ne bazăm pe browser) și o salvează în baza de date
 // ca „în așteptare” (ora e rezervată; baza garantează că nu se suprapune cu alta). Clientul primește
 // pe email „am primit cererea”, iar Orlando un WhatsApp cu linkul din care o confirmă sau o refuză.
-// Rulează pe server (funcție Vercel).
+// Rulează pe server (funcție Netlify).
 import type { APIRoute } from 'astro';
 import { checkEmail, checkName, checkPhone } from '../../../scripts/validate';
 import { business } from '../../../data/business';

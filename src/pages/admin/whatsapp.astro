@@ -91,7 +91,7 @@ const ready = info?.templates.every((t) => t.status === 'APPROVED');
           {info && <div><dt>Calitate</dt><dd>{info.quality ?? '-'}</dd></div>}
         </dl>
         {problem && <p class="admin-flash is-error">Meta a răspuns: {problem}</p>}
-        {!has.token && <p>Până se pun cheile în Vercel, mesajele către Orlando pleacă prin CallMeBot și email, ca înainte.</p>}
+        {!has.token && <p>Până se pun cheile în Netlify, mesajele către Orlando pleacă prin CallMeBot și email, ca înainte.</p>}
       </section>
 
       {info && (

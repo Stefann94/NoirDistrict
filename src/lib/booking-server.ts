@@ -1,6 +1,5 @@
 // Logica programărilor de pe server, folosită de API, pagina personală, pagina de confirmare și administrare.
 import { business, serviceGroups } from '../data/business';
-import { SITE_URL } from '../data/site.mjs';
 import { store, type Booking, type Interval } from './store';
 import { addDays, freeSlots, local, toInstant, toMinutes, type Busy, type SlotRules } from './schedule';
 import { emailClient, notifyOrlando } from './notify';
@@ -33,7 +32,7 @@ export function pendingUntil(startsAt: string, now = Date.now()) {
 export async function sweepExpired() {
   const expired = await store().expireDue(new Date().toISOString());
   await Promise.all(
-    expired.map((b) => Promise.all([emailClient('expired', b, manageUrl(SITE_URL, b.token)), notifyOrlando('expired', b)])),
+    expired.map((b) => Promise.all([emailClient('expired', b, manageUrl(import.meta.env.SITE, b.token)), notifyOrlando('expired', b)])),
   );
   return expired.length;
 }

@@ -19,7 +19,7 @@ npm run check     # verificare de tipuri
 | Nume, telefon, adresă, coordonate, program, social | `src/data/business.ts` |
 | Programări: număr WhatsApp, interval sloturi, zile în avans, link extern (Mero/Booksy) | `src/data/business.ts` |
 | Servicii și prețuri | `src/data/business.ts` → `serviceGroups` |
-| Domeniul | Vercel → Settings → Domains (preluat automat de `src/data/site.mjs`) |
+| Domeniul | `ndobarbershop.ro` (Hostico), legat în Netlify → Domain management (preluat automat de `src/data/site.mjs`) |
 | Poze galerie | `src/assets/galerie/`, numite `01-carare-skin-fade.jpg`… (numărul dă ordinea). Titlul și textul `alt` se scriu în `src/lib/gallery.ts`. |
 | Logo | `src/assets/brand/`: `logo-wordmark.png` (navbar), `logo-lockup.png` (hero, footer), `logo-monogram.png` (sursa iconițelor). Alb pe transparent, decupate din grafica originală. |
 | Iconițe | `public/favicon.ico`, `favicon.png`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` (monograma NDO pe negru) |
@@ -68,7 +68,8 @@ Vezi secțiunea [Programări](#programări) de mai jos. Dacă `bookingUrl` e com
 
 - Același HTML și același URL pentru ambele interfețe (recomandarea Google pentru mobile-first indexing); diferențele țin doar de CSS.
 - Fără Google Maps embed (~1 MB JS + cookie-uri): butoanele deschid direct Google Maps/Waze.
-- Găzduit pe Vercel (se publică automat la fiecare push pe `main`). `vercel.json`: cache permanent pentru `/_astro/*`, headere de securitate și slash la final de URL.
+- Găzduit pe Netlify, planul gratuit (se publică automat la fiecare push). `netlify.toml`: build, cache permanent pentru `/_astro/*` și headere de securitate pentru fișierele statice; `src/middleware.ts` pune aceleași headere pe paginile de pe server.
+- Planul gratuit are 300 de credite pe lună, iar fiecare publicare costă 15: strângem modificările și dăm push mai rar. Consumul se vede în Netlify → Usage. Dacă se termină creditele, site-ul se oprește până luna următoare, deci la nevoie trecem pe planul Personal.
 
 ## Programări
 
@@ -85,8 +86,8 @@ Sistem propriu (fără Mero), cu confirmare de la Orlando:
 
 Plus: memento pe email cu o zi înainte, pagină de administrare (/admin/) cu toate programările.
 
-Expirarea se verifică la fiecare vizită pe site și o dată pe zi (cron). Pe planul gratuit Vercel, cron-ul
-rulează doar zilnic, deci anunțul de expirare pleacă la prima vizită pe site după termen.
+Expirarea se verifică la fiecare vizită pe site și o dată pe zi (cron), deci anunțul de expirare pleacă
+la prima vizită pe site după termen.
 
 | Ce | Unde |
 | --- | --- |
@@ -100,13 +101,13 @@ rulează doar zilnic, deci anunțul de expirare pleacă la prima vizită pe site
 | Anulare (linkul clientului) | `src/pages/api/programare/[token].ts`, pagina `src/pages/programare/[token].astro` |
 | Orele ocupate (pentru formular) | `src/pages/api/disponibilitate.ts` |
 | Administrare (Orlando) | `/admin/` → `src/pages/admin/index.astro`, acțiuni în `src/pages/api/admin.ts` |
-| Memento zilnic | `src/pages/api/cron/remindere.ts`, pornit de Vercel (`crons` în `vercel.json`) |
+| Memento zilnic | `src/pages/api/cron/remindere.ts`, pornit zilnic de funcția programată `netlify/functions/remindere.mts` |
 
 **Siguranță:** baza de date refuză două programări suprapuse (regulă `exclude` în Postgres), deci nu
 pot apărea dubluri nici la cereri simultane. Totul e verificat din nou pe server. Datele se citesc
 doar de pe server (cheia `service_role` nu ajunge niciodată în browser; tabelele au RLS fără acces public).
 
-**Variabile în Vercel → Settings → Environment Variables (Production):**
+**Variabile în Netlify → Project configuration → Environment variables:**
 
 | Nume | Ce e |
 | --- | --- |
@@ -120,7 +121,7 @@ doar de pe server (cheia `service_role` nu ajunge niciodată în browser; tabele
 | `WHATSAPP_APP_SECRET` | developers.facebook.com → aplicația → App settings → Basic → App secret |
 | `WHATSAPP_WABA_ID` | opțional: ID-ul contului WhatsApp (altfel se află singur din token) |
 | `ADMIN_PASSWORD` | parola paginii /admin/ |
-| `CRON_SECRET` | un text lung, aleatoriu: doar Vercel poate porni mementourile |
+| `CRON_SECRET` | un text lung, aleatoriu: doar funcția programată poate porni mementourile |
 
 **Activare CallMeBot (o dată, de pe telefonul lui Orlando):** salvează **+34 644 51 95 23**, trimite-i pe
 WhatsApp `I allow callmebot to send me messages` și primești cheia („Your APIKEY is …”).
@@ -140,6 +141,6 @@ consolă. Parola locală pentru /admin/ se pune în `.env` (`ADMIN_PASSWORD=…`
 
 1. Înlocuiește toate valorile `PLACEHOLDER` din `src/data/business.ts`: telefon, WhatsApp, program, prețuri, coordonatele exacte (`geo`).
 2. Confirmă cu Orlando programul și prețurile.
-3. Leagă domeniul în Vercel (Settings → Domains). Adresa din canonical, sitemap și Open Graph se ia automat de acolo.
+3. Leagă domeniul în Netlify (Domain management). Adresa din canonical, sitemap și Open Graph se ia automat de acolo.
 4. Creează/revendică Google Business Profile cu **exact** același nume, adresă și telefon, și pune link-ul site-ului acolo.
 5. Trimite `https://<domeniu>/sitemap-index.xml` în Google Search Console.
