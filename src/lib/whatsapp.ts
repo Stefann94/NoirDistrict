@@ -46,8 +46,11 @@ export type OrlandoKind = 'new' | 'cancelled' | 'expired';
 const DETAILS = 'Când: {{1}}\nServiciu: {{2}}\nClient: {{3}}\nTelefon: {{4}}';
 const EXAMPLE = ['vineri, 12 decembrie, ora 14:00', 'Skin fade (60 lei)', 'Andrei Popescu', '0712 345 678'];
 
+// Adresa butonului „Deschide cererea” rămâne fixată în șablon la creare: la schimbarea domeniului
+// se creează un șablon nou, cu alt nume (Meta nu permite refolosirea imediată a unui nume șters).
+// noir_cerere_noua avea adresa veche (vercel.app); noir_cerere_programare are ndobarbershop.ro.
 export const TEMPLATES: Record<OrlandoKind, string> = {
-  new: 'noir_cerere_noua',
+  new: 'noir_cerere_programare',
   cancelled: 'noir_programare_anulata',
   expired: 'noir_cerere_expirata',
 };
