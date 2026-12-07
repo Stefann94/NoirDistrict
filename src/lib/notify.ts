@@ -1,7 +1,7 @@
 // Notificări (doar pe server):
 //   - email către client: cerere primită, confirmată, refuzată, expirată, anulată, memento (de pe Gmail-ul frizeriei);
 //   - către Orlando: cerere nouă (cu linkul de confirmare), anulare, cerere expirată — pe WhatsApp
-//     (oficial, cu butoane; rezervă: CallMeBot) și pe emailul frizeriei.
+//     (oficial, cu butoane) și pe emailul frizeriei.
 // Fiecare trimitere are o a doua încercare. Local, fără chei, mesajele apar doar în consolă.
 import nodemailer, { type Transporter } from 'nodemailer';
 import { getSecret } from 'astro:env/server';
@@ -28,43 +28,20 @@ async function twice(run: () => Promise<void>) {
   }
 }
 
-/* ---------------- WhatsApp către Orlando ---------------- */
-
-export async function whatsappOrlando(text: string) {
-  // Spațiile scrise din greșeală („+40 745 …”) nu contează.
-  const to = getSecret('CALLMEBOT_PHONE')?.replace(/\s+/g, '');
-  const apiKey = getSecret('CALLMEBOT_APIKEY')?.replace(/\s+/g, '');
-  if (!to || !apiKey) {
-    if (import.meta.env.DEV) console.info(`\n[WhatsApp simulat către Orlando]\n${text}\n`);
-    return false;
-  }
-  try {
-    await twice(async () => {
-      const api = new URL('https://api.callmebot.com/whatsapp.php');
-      api.searchParams.set('phone', to);
-      api.searchParams.set('text', text);
-      api.searchParams.set('apikey', apiKey);
-      const res = await fetch(api, { signal: AbortSignal.timeout(10_000) });
-      const reply = res.ok ? (await res.text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) : '';
-      // CallMeBot nu documentează textul de succes: reușit = răspuns 200 fără mesaj de eroare.
-      if (!res.ok || /invalid|error|not allowed|blocked|wrong/i.test(reply)) throw new Error(reply || `HTTP ${res.status}`);
-    });
-    return true;
-  } catch (error) {
-    console.error('WhatsApp (CallMeBot) nu a trimis mesajul:', error);
-    return false;
-  }
-}
+/* ---------------- Către Orlando ---------------- */
 
 /**
- * Anunță-l pe Orlando: pe WhatsApp (oficial, cu butoane; dacă nu merge, prin CallMeBot) și pe emailul
- * frizeriei (aceeași adresă de pe care pleacă emailurile). Dacă o cale pică, cealaltă tot ajunge.
- * La o cerere nouă, `link` e pagina din care o confirmă sau o refuză.
+ * Anunță-l pe Orlando: pe WhatsApp (oficial, cu butoane) și pe emailul frizeriei (aceeași adresă de pe
+ * care pleacă emailurile). Dacă o cale pică, cealaltă tot ajunge.
+ * La o cerere nouă, `link` e pagina din care o confirmă sau o refuză (e și în email).
  */
 export async function notifyOrlando(kind: OrlandoKind, b: Booking, link?: string) {
   const text = orlandoText(kind, b, link);
-  const whatsapp = async () => (await officialWhatsapp(kind, b)) || whatsappOrlando(text);
-  const [sent, email] = await Promise.all([whatsapp(), emailOrlando(text)]);
+  if (import.meta.env.DEV) console.info(`
+[Mesaj către Orlando]
+${text}
+`);
+  const [sent, email] = await Promise.all([officialWhatsapp(kind, b), emailOrlando(text)]);
   return sent || email;
 }
 
@@ -77,7 +54,7 @@ async function officialWhatsapp(kind: OrlandoKind, b: Booking) {
     // Butoanele poartă cheia cererii: apăsarea ajunge la /api/whatsapp/, care știe ce cerere e.
     return await sendTemplate(kind, params, { quick: [`ok:${b.admin_token}`, `no:${b.admin_token}`], url: `${b.admin_token}/` });
   } catch (error) {
-    console.error('WhatsApp oficial nu a trimis mesajul (trec pe CallMeBot):', error);
+    console.error('WhatsApp oficial nu a trimis mesajul (rămâne emailul):', error);
     return false;
   }
 }

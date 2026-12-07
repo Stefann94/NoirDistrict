@@ -91,13 +91,13 @@ const ready = info?.templates.every((t) => t.status === 'APPROVED');
           {info && <div><dt>Calitate</dt><dd>{info.quality ?? '-'}</dd></div>}
         </dl>
         {problem && <p class="admin-flash is-error">Meta a răspuns: {problem}</p>}
-        {!has.token && <p>Până se pun cheile în Netlify, mesajele către Orlando pleacă prin CallMeBot și email, ca înainte.</p>}
+        {!has.token && <p>Până se pun cheile în Netlify, Orlando primește cererile doar pe email.</p>}
       </section>
 
       {info && (
         <section class="admin-card wa-card">
           <h2>Șabloanele mesajelor</h2>
-          <p>Meta aprobă fiecare șablon (de obicei în câteva minute). Până atunci, mesajele pleacă prin CallMeBot.</p>
+          <p>Meta aprobă fiecare șablon (de obicei în câteva minute). Până atunci, Orlando primește cererile doar pe email.</p>
           <dl class="confirm-details">
             {info.templates.map((t) => (
               <div><dt>{t.name.replace('noir_', '').replaceAll('_', ' ')}</dt><dd>{TEMPLATE_STATE[t.status] ?? t.status}{t.reason && ` – ${t.reason}`}</dd></div>

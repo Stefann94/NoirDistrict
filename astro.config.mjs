@@ -19,9 +19,6 @@ export default defineConfig({
       // Emailuri către clienți: contul Gmail al frizeriei și o „parolă de aplicație” (nu parola contului).
       GMAIL_USER: envField.string({ context: 'server', access: 'secret', optional: true }),
       GMAIL_APP_PASSWORD: envField.string({ context: 'server', access: 'secret', optional: true }),
-      // Mesaj pe WhatsApp-ul lui Orlando la fiecare programare / anulare / reprogramare.
-      CALLMEBOT_PHONE: envField.string({ context: 'server', access: 'secret', optional: true }),
-      CALLMEBOT_APIKEY: envField.string({ context: 'server', access: 'secret', optional: true }),
       // WhatsApp oficial (Meta Cloud API): tokenul utilizatorului de sistem, ID-ul numărului de pe care
       // pleacă mesajele și App Secret (verifică semnătura webhook-ului). Opțional: ID-ul contului WhatsApp.
       WHATSAPP_TOKEN: envField.string({ context: 'server', access: 'secret', optional: true }),

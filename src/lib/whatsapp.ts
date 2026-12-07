@@ -2,7 +2,7 @@
 // - Orlando primește cererile ca mesaj-șablon, cu butoanele Confirmă / Refuză / Deschide cererea.
 // - Apăsarea unui buton ajunge la /api/whatsapp/ (webhook semnat de Meta), care face acțiunea și îi răspunde.
 // Cheile stau în Netlify: WHATSAPP_TOKEN (utilizatorul de sistem, nu expiră), WHATSAPP_PHONE_NUMBER_ID,
-// WHATSAPP_APP_SECRET (verifică semnătura webhook-ului). Fără ele, site-ul folosește CallMeBot și emailul.
+// WHATSAPP_APP_SECRET (verifică semnătura webhook-ului). Fără ele, Orlando primește doar emailul.
 import { getSecret } from 'astro:env/server';
 import { business } from '../data/business';
 
