@@ -291,7 +291,7 @@
   :root .footer-list { font-size: 0.8125rem; line-height: 1.7; }
   :root .footer-grid > nav { grid-column: 1 / -1; }
   :root .footer-grid > nav .footer-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 1.25rem; }
-  :root .footer-bottom { margin-top: 2rem; padding-block: 1.25rem; font-size: 0.75rem; text-align: center; }
+  :root .footer-bottom { margin-top: 2rem; padding-block: 1.25rem 2.25rem; font-size: 0.75rem; text-align: center; flex-direction: column; justify-content: center; gap: 0.875rem; }
 
   /* ---------------- Subpagini (Galerie, Servicii, Contact, 404) ---------------- */
   :root .crumbs ol { justify-content: center; }

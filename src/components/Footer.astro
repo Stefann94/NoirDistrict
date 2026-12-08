@@ -49,5 +49,10 @@ const year = new Date().getFullYear();
 
   <div class="container footer-bottom">
     <p>© {year} {business.name} by {business.owner}. Toate drepturile rezervate.</p>
+    <!-- Obligatoriu (Ordinul ANPC 449/2022): pictograma oficială SAL, cu link spre ANPC. -->
+    <a class="footer-anpc" href="https://www.anpc.ro/sal" target="_blank" rel="noopener">
+      <img src="/anpc-sal.png" width="201" height="50" loading="lazy" decoding="async"
+        alt="ANPC – Soluționarea alternativă a litigiilor" />
+    </a>
   </div>
 </footer>

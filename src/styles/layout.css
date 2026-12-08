@@ -185,7 +185,14 @@
   padding-block: 1.5rem;
   border-top: 1px solid var(--line);
   font-size: 0.8125rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
 }
+.footer-anpc { display: block; flex: none; line-height: 0; }
+.footer-anpc img { width: 201px; height: 50px; }
 @media (min-width: 48rem) {
   .footer-grid { grid-template-columns: repeat(2, 1fr); }
 }
