@@ -7,7 +7,7 @@ const title = 'Politica de confidențialitate';
 const description = `Ce date personale colectează ${business.name} la programările online, de ce, cât le păstrează și cum le poți șterge.`;
 // Adresa la care ne scriu clienții despre datele lor (aceeași de pe care pleacă emailurile de programare).
 const contactEmail = 'noirdistrict.orlando@gmail.com';
-const updated = '7 decembrie 2026';
+const updated = '9 decembrie 2026';
 ---
 
 <Base
@@ -20,10 +20,9 @@ const updated = '7 decembrie 2026';
     <p>Ultima actualizare: {updated}.</p>
 
     <h2>Cine suntem</h2>
-    <!-- TODO: de adăugat denumirea firmei și CUI-ul, când le primim de la Orlando -->
     <p>
-      Site-ul aparține frizeriei {business.name} ({business.owner}), {fullAddress}. Pentru orice întrebare despre datele tale
-      ne găsești la <a href={`mailto:${contactEmail}`}>{contactEmail}</a> sau la <a href={telHref}>{business.phoneDisplay}</a>.
+      {business.name} este frizeria lui {business.owner}: {business.company.name}, CUI {business.company.cui}, Reg. Com.
+      {business.company.regCom}, {fullAddress}. Pentru întrebări despre datele tale ne găsești la <a href={`mailto:${contactEmail}`}>{contactEmail}</a> sau la <a href={telHref}>{business.phoneDisplay}</a>.
     </p>
 
     <h2>Ce date colectăm și de ce</h2>

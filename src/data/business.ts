@@ -42,8 +42,15 @@ export const business = {
     street: 'Strada Mihai Viteazul nr. 6, bl. I2, sc. C',
     city: 'Piatra Neamț',
     region: 'Neamț',
-    postalCode: '', // PLACEHOLDER: codul poștal exact (opțional)
+    postalCode: '610010',
     country: 'RO',
+  },
+  // Firma care operează frizeria (din certificatul de înregistrare). Apare în politica de confidențialitate.
+  company: {
+    name: 'COBĂNEL ORLANDO-ȘTEFAN ÎNTREPRINDERE INDIVIDUALĂ',
+    cui: '54416878',
+    // Formatul nou ONRC (EUID: ROONRC.F2026018113004).
+    regCom: 'F2026018113004',
   },
   // PLACEHOLDER: coordonatele exacte, din Google Maps (click dreapta pe locație → primul rând).
   // Cât timp e `null`, Google Maps și Waze caută după adresă.
