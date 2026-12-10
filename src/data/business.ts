@@ -68,7 +68,7 @@ export const business = {
   // Câte zile în avans se pot face programări.
   bookingDays: 30,
   // Zile în care frizeria e închisă (sărbători, concediu): nu apar ca libere la programare.
-  closedDays: ['2026-12-26', '2026-12-27', '2027-01-01', '2027-01-02'] as string[],
+  closedDays: ['2026-12-25', '2026-12-26', '2027-01-01', '2027-01-02'] as string[],
   // Link extern de programare (Mero, Booksy etc.). Dacă e completat, formularul trimite către el.
   bookingUrl: '',
 
