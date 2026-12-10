@@ -8,7 +8,9 @@ import Booking from '../components/Booking.astro';
 import Location from '../components/Location.astro';
 import Icon from '../components/Icon.astro';
 import ZoomButton from '../components/ZoomButton.astro';
-import { business, serviceGroups, mapsHref, telHref, hoursSummary } from '../data/business';
+import { business, serviceGroups, mapsHref, telHref, hoursSummary, googleRating, socialProfiles } from '../data/business';
+import salonIntrare from '../assets/salon/salon-intrare.jpg';
+import salonScaun from '../assets/salon/salon-scaun.jpg';
 import { galleryBySlug, galleryImages } from '../lib/gallery';
 import heroImage from '../assets/hero/hero-carare-color.jpg'; // varianta alb-negru: hero-carare.jpg
 import '../styles/home.css';
@@ -26,6 +28,11 @@ const openHours = hoursSummary[0];
 const ticker = ['Skin fade', 'Taper fade', 'Cărare tăiată', 'Textured crop', 'Aranjat barbă', 'Contur precis', 'Păr lung'];
 
 const total = String(galleryImages.length).padStart(2, '0');
+
+const salonPhotos = [
+  { src: salonIntrare, title: 'Înăuntru', alt: 'Interiorul frizeriei Noir District, cu scaunul și chiuveta' },
+  { src: salonScaun, title: 'La oglindă', alt: 'Scaunul de frizerie și oglinda din salonul Noir District' },
+];
 ---
 
 <Base title={title} description={description} page="home">
@@ -129,6 +136,58 @@ const total = String(galleryImages.length).padStart(2, '0');
         <span class="works-progress-bar"><span></span></span>
         <span class="works-progress-count"><b>01</b> / {total}</span>
       </div>
+    </div>
+  </section>
+
+  <section class="section salon" id="salonul" aria-labelledby="salon-title">
+    <div class="container salon-grid">
+      <div class="salon-text">
+        <p class="eyebrow" data-reveal>Salonul</p>
+        <h2 id="salon-title" data-split>Așa arată la noi</h2>
+        <p class="lead" data-reveal>Câteva poze din frizerie, ca să știi unde vii.</p>
+        <div class="btn-row" data-reveal>
+          <a class="btn btn-primary" href="#programare">Programează-te</a>
+        </div>
+      </div>
+      <div class="salon-photos" data-lightbox-group>
+        {salonPhotos.map((p, i) => (
+          <figure class="salon-photo" data-reveal data-delay={i ? '0.15' : undefined}>
+            <div class="salon-photo-img">
+              <Picture
+                src={p.src}
+                alt={p.alt}
+                formats={['avif', 'webp']}
+                widths={[360, 540, 720, 960]}
+                sizes="(min-width: 64rem) 24vw, 45vw"
+                loading="lazy"
+                decoding="async"
+              />
+              <ZoomButton src={p.src} alt={p.alt} title={p.title} />
+            </div>
+            <figcaption><span>{String(i + 1).padStart(2, '0')}</span> {p.title}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </div>
+
+    <div class="container reviews">
+      <a class="reviews-score" href={mapsHref} target="_blank" rel="noopener" data-reveal>
+        <b>{googleRating.score}</b>
+        <span class="reviews-stars" aria-label={`Nota ${googleRating.score} din 5`}>★★★★★</span>
+        <span>{googleRating.count} recenzii pe Google</span>
+        <span class="reviews-link">Citește recenziile <Icon name="arrow" size={16} /></span>
+      </a>
+      <ul class="reviews-social" data-stagger>
+        {socialProfiles.map((s) => (
+          <li>
+            <a href={s.url} target="_blank" rel="noopener me">
+              <Icon name={s.network} size={22} />
+              <span>{s.label}</span>
+              <small>{s.handle}</small>
+            </a>
+          </li>
+        ))}
+      </ul>
     </div>
   </section>
 

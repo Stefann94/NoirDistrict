@@ -140,6 +140,16 @@
   :root .hero-next b { font-family: var(--font-display); font-size: 1.0625rem; font-weight: 500; white-space: nowrap; }
   :root .hero-next b::after { content: ' →'; }
 
+  /* ---------------- Salonul: text centrat, pozele decalate dedesubt, nota Google centrată ---------------- */
+  :root .salon { padding-block: 3rem; }
+  :root .salon-text { display: grid; justify-items: center; text-align: center; }
+  :root .salon-text h2 { margin: 0.5rem 0 0.75rem; font-size: 2rem; }
+  :root .salon-text .btn-row { display: grid; width: 100%; margin-top: 1.5rem; }
+  :root .reviews { margin-top: 3rem; }
+  :root .reviews-score { justify-items: center; text-align: center; padding: 1.75rem 1.25rem; }
+  :root .reviews-score b { font-size: 3.75rem; }
+  :root .reviews-social a { padding: 1.25rem 1.5rem; }
+
   /* ---------------- Lucrări: carusel centrat, cu marginile pozelor vecine ---------------- */
   :root .works { padding-block: 3rem; }
   :root .works-head {

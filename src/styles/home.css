@@ -377,3 +377,68 @@
   .booking-head .eyebrow { grid-column: 1 / -1; }
   .booking-head .lead { justify-self: end; text-align: right; }
 }
+
+/* ---- Salonul: text în stânga, cele două poze decalate în dreapta; dedesubt nota Google și rețelele ---- */
+.salon-grid { display: grid; gap: 2.5rem; align-items: center; }
+.salon-text h2 { margin: 0.75rem 0 1rem; }
+.salon-text .btn-row { margin-top: 2rem; }
+.salon-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.salon-photo { display: grid; gap: 0.625rem; align-content: start; }
+.salon-photo:nth-child(2) { margin-top: 3rem; }
+.salon-photo-img { position: relative; aspect-ratio: 3 / 4; overflow: hidden; border: 1px solid var(--line); }
+.salon-photo-img picture,
+.salon-photo-img img { width: 100%; height: 100%; object-fit: cover; }
+.salon-photo figcaption { font-family: var(--font-display); font-size: 1rem; }
+.salon-photo figcaption span {
+  margin-right: 0.5rem;
+  font-family: var(--font-body);
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.reviews { display: grid; gap: 1rem; margin-top: 4rem; }
+.reviews-score {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  padding: 2rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  text-decoration: none;
+}
+.reviews-score b { font-family: var(--font-display); font-weight: 500; font-size: 4.5rem; line-height: 1; }
+.reviews-stars { font-size: 1.25rem; letter-spacing: 0.25em; }
+.reviews-link {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 1rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.reviews-score:hover .reviews-link { color: var(--text); }
+.reviews-social { display: grid; gap: 1rem; padding: 0; list-style: none; }
+.reviews-social a {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+  align-items: center;
+  height: 100%;
+  padding: 1.5rem 2rem;
+  border: 1px solid var(--line);
+  text-decoration: none;
+}
+.reviews-social a:hover { border-color: var(--line-strong); }
+.reviews-social svg { grid-row: span 2; }
+.reviews-social span { font-family: var(--font-display); font-size: 1.375rem; }
+.reviews-social small { color: var(--muted); }
+
+@media (min-width: 64rem) {
+  .salon-grid { grid-template-columns: 5fr 7fr; gap: 5rem; }
+  .salon-photos { gap: 1.5rem; }
+  .salon-photo:nth-child(2) { margin-top: 6rem; }
+  .reviews { grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 6rem; }
+}

@@ -66,7 +66,7 @@ export const business = {
   // Intervalul dintre sloturile de programare, în minute.
   slotMinutes: 30,
   // Câte zile în avans se pot face programări.
-  bookingDays: 14,
+  bookingDays: 30,
   // Link extern de programare (Mero, Booksy etc.). Dacă e completat, formularul trimite către el.
   bookingUrl: '',
 
@@ -82,6 +82,15 @@ export const business = {
     { days: ['Sa'], opens: '10:00', closes: '16:00' },
   ] satisfies OpeningHours[],
 } as const;
+
+// Nota de pe Google (profilul firmei). De actualizat din când în când, de mână.
+export const googleRating = { score: '5,0', count: 7 };
+
+// Profilurile din secțiunea „Salonul” (aceleași ca pe Google). Nu apar în footer cât timp `business.social` e gol.
+export const socialProfiles = [
+  { network: 'instagram', label: 'Instagram', handle: '@noir.district.barbershop', url: 'https://www.instagram.com/noir.district.barbershop' },
+  { network: 'tiktok', label: 'TikTok', handle: '@noirdistrictbaber', url: 'https://www.tiktok.com/@noirdistrictbaber' },
+] as const;
 
 // Prețurile de la Orlando. Duratele (din ele se calculează orele libere) sunt estimate: de confirmat.
 export const serviceGroups: ServiceGroup[] = [
