@@ -120,7 +120,7 @@ async function showNextSlot() {
     if (!data.ok || !data.days) return;
     const today = data.today ?? local().day;
     const duration = Math.min(...serviceGroups.flatMap((g) => g.services).map((s) => s.duration));
-    const rules = { hours: business.hours, slotMinutes: business.slotMinutes, leadMinutes: 30 };
+    const rules = { hours: business.hours, slotMinutes: business.slotMinutes, leadMinutes: 30, closedDays: business.closedDays };
     for (let i = 0; i < business.bookingDays; i++) {
       const day = addDays(today, i);
       const slot = freeSlots(day, duration, data.days[day] ?? [], rules)[0];

@@ -4,7 +4,7 @@ import { store, type Booking, type Interval } from './store';
 import { addDays, freeSlots, local, toInstant, toMinutes, type Busy, type SlotRules } from './schedule';
 import { emailClient, notifyOrlando } from './notify';
 
-export const rules: SlotRules = { hours: business.hours, slotMinutes: business.slotMinutes, leadMinutes: 30 };
+export const rules: SlotRules = { hours: business.hours, slotMinutes: business.slotMinutes, leadMinutes: 30, closedDays: business.closedDays };
 /** Clientul poate anula singur o programare confirmată cu cel puțin atâtea minute înainte. */
 export const CHANGE_LIMIT_MINUTES = 120;
 /** Cât păstrăm datele unei programări după ce a trecut (apoi se șterg automat; vezi politica de confidențialitate). */

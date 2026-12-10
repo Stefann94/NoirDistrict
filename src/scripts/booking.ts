@@ -9,6 +9,7 @@ interface Config {
   hours: OpeningHours[];
   slotMinutes: number;
   days: number;
+  closedDays: string[];
   whatsapp: string;
   owner: string;
 }
@@ -53,7 +54,7 @@ export function initBooking(form: HTMLFormElement) {
   const duration = () => Number(selectedService()?.dataset.duration ?? config.slotMinutes);
 
   /* ---- Orele ocupate, din baza de date ---- */
-  const rules: SlotRules = { hours: config.hours, slotMinutes: config.slotMinutes, leadMinutes: 30 };
+  const rules: SlotRules = { hours: config.hours, slotMinutes: config.slotMinutes, leadMinutes: 30, closedDays: config.closedDays };
   let busy: Record<string, Busy[]> = {};
   let today = local().day;
 

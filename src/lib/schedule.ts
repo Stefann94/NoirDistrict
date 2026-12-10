@@ -74,6 +74,8 @@ export interface SlotRules {
   slotMinutes: number;
   /** Cât trebuie să treacă de acum până la o programare, în minute. */
   leadMinutes: number;
+  /** Zile închise în plus față de program („2026-12-26”). */
+  closedDays?: readonly string[];
 }
 
 export const scheduleFor = (day: string, hours: readonly OpeningHours[]) =>
@@ -82,7 +84,7 @@ export const scheduleFor = (day: string, hours: readonly OpeningHours[]) =>
 /** Orele la care poate începe un serviciu de `duration` minute, într-o zi, ținând cont de ce e ocupat. */
 export function freeSlots(day: string, duration: number, busy: readonly Busy[], rules: SlotRules, now = local()) {
   const schedule = scheduleFor(day, rules.hours);
-  if (!schedule || day < now.day) return [];
+  if (!schedule || day < now.day || rules.closedDays?.includes(day)) return [];
   const earliest = day === now.day ? now.minutes + rules.leadMinutes : 0;
   const closes = toMinutes(schedule.closes);
   const slots: string[] = [];
