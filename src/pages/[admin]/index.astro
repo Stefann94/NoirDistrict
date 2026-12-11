@@ -1,0 +1,635 @@
+---
+// Administrare (doar Orlando): toate programările. Pe telefon: lista zilei, cu golurile libere;
+// pe calculator: săptămâna pe ore, cu detaliile în dreapta. Formulare simple: merg și fără JavaScript.
+// Adresa e cea ascunsă din ADMIN_PATH (sau /admin/, dacă nu e setată); oricare alta dă 404.
+import { Font, Image } from 'astro:assets';
+import wordmark from '../../assets/brand/logo-wordmark.png';
+import '../../styles/global.css';
+import '../../styles/admin-app.css';
+import Logo from '../../components/Logo.astro';
+import BookingRow from '../../components/admin/BookingRow.astro';
+import AdminIcon from '../../components/admin/AdminIcon.astro';
+import { business, serviceGroups } from '../../data/business';
+import { adminConfigured, adminHome, isAdmin } from '../../lib/admin-auth';
+import { addDays, isDayKey, isRealDay, local, scheduleFor, toInstant, toMinutes, toTime, weekdayOf } from '../../lib/schedule';
+import { store, NotConfigured, HOLDING, type Booking, type Block } from '../../lib/store';
+import { sweepExpired } from '../../lib/booking-server';
+import { isAdminParam, notFound } from '../../lib/not-found';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+
+const home = adminHome();
+// Orice altă adresă de un singur nivel (ex. /admin/ când adresa e ascunsă) arată ca o pagină inexistentă.
+if (!isAdminParam(Astro.params.admin, home)) return notFound(Astro.url);
+const api = `${home}api/`;
+const configured = adminConfigured();
+const logged = configured && (await isAdmin(Astro.cookies));
+
+/* ---------------- Starea ecranului (din adresă) ---------------- */
+const q = Astro.url.searchParams;
+const validDay = (s: string | null) => (isDayKey(s) && isRealDay(s) ? s : null);
+const now = local();
+const today = now.day;
+const day = validDay(q.get('zi')) ?? today;
+const VIEWS = ['zi', 'toate', 'cereri', 'blocari', 'adauga', 'mai'] as const;
+type View = (typeof VIEWS)[number];
+const view: View = (VIEWS as readonly string[]).includes(q.get('v') ?? '') ? (q.get('v') as View) : 'zi';
+const selId = /^[0-9a-f-]{36}$/i.test(q.get('id') ?? '') ? q.get('id')! : '';
+const prefillTime = /^\d{2}:\d{2}$/.test(q.get('ora') ?? '') ? q.get('ora')! : '';
+const flash = q.get('ok') ? { ok: true, text: q.get('ok')! } : q.get('eroare') ? { ok: false, text: q.get('eroare')! } : null;
+
+/** Link spre alt ecran; păstrează ziua, schimbă doar ce primește. */
+function href(p: { v?: View | null; zi?: string | null; id?: string | null; ora?: string | null } = {}) {
+  const u = new URLSearchParams();
+  const v = p.v === undefined ? view : p.v;
+  const zi = p.zi === undefined ? day : p.zi;
+  if (v && v !== 'zi') u.set('v', v);
+  if (zi && zi !== today) u.set('zi', zi);
+  if (p.id) u.set('id', p.id);
+  if (p.ora) u.set('ora', p.ora);
+  const s = u.toString();
+  return s ? `${home}?${s}` : home;
+}
+/** Starea curentă, trimisă cu fiecare formular (ca după acțiune să revii pe același ecran). */
+const ret = new URLSearchParams({ v: view, zi: day, ...(selId ? { id: selId } : {}) }).toString();
+
+/* ---------------- Formatări ---------------- */
+const fmtDay = (k: string, opts: Intl.DateTimeFormatOptions) => {
+  const [y, m, d] = k.split('-').map(Number);
+  return new Intl.DateTimeFormat('ro-RO', { ...opts, timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)));
+};
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const longDay = (k: string) => cap(fmtDay(k, { weekday: 'long', day: 'numeric', month: 'long' }));
+const relDay = (k: string) => (k === today ? 'Azi' : k === addDays(today, 1) ? 'Mâine' : cap(fmtDay(k, { weekday: 'long' })));
+const startOf = (b: { starts_at: string }) => local(new Date(b.starts_at));
+const hhmm = (b: { starts_at: string }) => toTime(startOf(b).minutes);
+const lei = (n: number) => `${n.toLocaleString('ro-RO')} lei`;
+const telHref = (p: string) => `tel:${p.replace(/[^\d+]/g, '')}`;
+function waHref(p: string) {
+  let d = p.replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  else if (d.startsWith('0')) d = `4${d}`;
+  return `https://wa.me/${d}`;
+}
+
+/** Partea dintr-un interval care cade în ziua `d`, în minute [început, sfârșit). */
+function clip(i: { starts_at: string; ends_at: string }, d: string): [number, number] | null {
+  const s = local(new Date(i.starts_at));
+  const e = local(new Date(i.ends_at));
+  if (s.day > d || e.day < d) return null;
+  const a = s.day < d ? 0 : s.minutes;
+  const b = e.day > d ? 24 * 60 : e.minutes;
+  return b > a ? [a, b] : null;
+}
+const isClosed = (d: string) => !scheduleFor(d, business.hours) || (business.closedDays as readonly string[]).includes(d);
+const shown = (b: Booking) => b.status === 'pending' || b.status === 'confirmed' || b.status === 'cancelled';
+const active = (b: Booking) => HOLDING.includes(b.status);
+
+/* ---------------- Săptămâna (luni–sâmbătă) ---------------- */
+const WEEK_ORDER = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+const monday = addDays(day, -WEEK_ORDER.indexOf(weekdayOf(day)));
+const weekDays = Array.from({ length: 6 }, (_, i) => addDays(monday, i));
+const OPEN = Math.min(...business.hours.map((h) => toMinutes(h.opens)));
+const CLOSE = Math.max(...business.hours.map((h) => toMinutes(h.closes)));
+const PPM = 1.2; // pixeli pe minut în calendarul de pe calculator
+const gridHours = Array.from({ length: Math.floor((CLOSE - OPEN) / 60) + 1 }, (_, i) => OPEN / 60 + i);
+
+/* ---------------- Datele ---------------- */
+let weekBookings: Booking[] = [];
+let weekBlocks: Block[] = [];
+let upcoming: Booking[] = [];
+let upcomingBlocks: Block[] = [];
+let selected: Booking | null = null;
+let history: Booking[] = [];
+let dbError = '';
+if (logged) {
+  try {
+    await sweepExpired().catch(() => {});
+    const from = toInstant(monday, 0).toISOString();
+    const to = toInstant(addDays(monday, 7), 0).toISOString();
+    [weekBookings, weekBlocks, upcoming, upcomingBlocks, selected] = await Promise.all([
+      store().list(from, to),
+      store().blocks(from, to),
+      store().list(toInstant(today, 0).toISOString(), toInstant(addDays(today, 61), 0).toISOString()),
+      store().blocks(toInstant(today, 0).toISOString(), toInstant(addDays(today, 366), 0).toISOString()),
+      selId ? store().byId(selId) : Promise.resolve(null),
+    ]);
+    if (selected) history = (await store().history(selected.phone, 8)).filter((b) => b.id !== selected!.id).slice(0, 5);
+  } catch (error) {
+    dbError = error instanceof NotConfigured ? 'Baza de date nu e configurată (lipsesc cheile Supabase în Netlify).' : 'Nu am putut încărca programările.';
+    if (!(error instanceof NotConfigured)) console.error('Admin:', error);
+  }
+}
+
+// Ziua aleasă (telefon): programările, orele blocate și golurile libere dintre ele.
+const dayBookings = weekBookings.filter((b) => startOf(b).day === day && shown(b));
+const dayBlocks = weekBlocks.map((b) => ({ b, r: clip(b, day) })).filter((x): x is { b: Block; r: [number, number] } => !!x.r);
+const dayActive = dayBookings.filter(active);
+const dayPending = dayBookings.filter((b) => b.status === 'pending').length;
+const daySchedule = isClosed(day) ? null : scheduleFor(day, business.hours);
+
+type Row = { kind: 'booking'; at: number; b: Booking } | { kind: 'block'; at: number; end: number; b: Block } | { kind: 'gap'; at: number; end: number };
+const rows: Row[] = [
+  ...dayBookings.map((b) => ({ kind: 'booking' as const, at: startOf(b).minutes, b })),
+  ...dayBlocks.map(({ b, r }) => ({ kind: 'block' as const, at: r[0], end: r[1], b })),
+];
+if (daySchedule && day >= today) {
+  const busy = [...dayActive.map((b) => clip(b, day)!), ...dayBlocks.map((x) => x.r)].sort((a, b) => a[0] - b[0]);
+  const close = toMinutes(daySchedule.closes);
+  let cursor = toMinutes(daySchedule.opens);
+  if (day === today) cursor = Math.max(cursor, Math.ceil(now.minutes / business.slotMinutes) * business.slotMinutes);
+  for (const [s, e] of busy) {
+    if (s - cursor >= business.slotMinutes && cursor < close) rows.push({ kind: 'gap', at: cursor, end: Math.min(s, close) });
+    cursor = Math.max(cursor, e);
+  }
+  if (close - cursor >= business.slotMinutes) rows.push({ kind: 'gap', at: cursor, end: close });
+}
+rows.sort((a, b) => a.at - b.at || (a.kind === 'gap' ? 1 : -1));
+
+// Următoarele programări, pe zile (ecranele „Toate” și „De confirmat”).
+const pendingAll = upcoming.filter((b) => b.status === 'pending');
+const listSource = view === 'cereri' ? pendingAll : upcoming.filter((b) => shown(b) && Date.parse(b.ends_at) > Date.now() - 30 * 60_000);
+const groups: { day: string; items: Booking[] }[] = [];
+for (const b of listSource) {
+  const d = startOf(b).day;
+  const g = groups.at(-1);
+  if (g?.day === d) g.items.push(b);
+  else groups.push({ day: d, items: [b] });
+}
+
+// Calendarul săptămânii (calculator).
+const weekCols = weekDays.map((d) => {
+  const items = weekBookings.filter((b) => startOf(b).day === d && shown(b));
+  const blocks = weekBlocks.map((b) => ({ b, r: clip(b, d) })).filter((x): x is { b: Block; r: [number, number] } => !!x.r);
+  const sch = isClosed(d) ? null : scheduleFor(d, business.hours);
+  return { d, items, blocks, sch };
+});
+const weekActive = weekBookings.filter((b) => active(b) && weekDays.includes(startOf(b).day));
+const sum = (list: Booking[]) => list.reduce((s, b) => s + b.price, 0);
+const y = (m: number) => Math.round((Math.max(OPEN, Math.min(CLOSE, m)) - OPEN) * PPM);
+
+// Banda de zile (telefon) și numărul de programări pe fiecare.
+const strip = Array.from({ length: 7 }, (_, i) => addDays(day, i - 3));
+const countOn = (d: string) => upcoming.concat(weekBookings).filter((b, i, all) => all.findIndex((x) => x.id === b.id) === i && active(b) && startOf(b).day === d).length;
+
+const STATUS: Record<Booking['status'], string> = {
+  pending: 'De confirmat',
+  confirmed: 'Confirmată',
+  declined: 'Refuzată',
+  cancelled: 'Anulată',
+  expired: 'Expirată',
+};
+const minutesLeft = selected?.expires_at ? Math.round((Date.parse(selected.expires_at) - Date.now()) / 60_000) : 0;
+const inFuture = selected ? Date.parse(selected.starts_at) > Date.now() : false;
+const blockLabel = (b: Block) => {
+  const s = local(new Date(b.starts_at));
+  const e = local(new Date(b.ends_at));
+  const fullDays = s.minutes === 0 && e.minutes === 0;
+  if (fullDays) {
+    const last = addDays(e.day, -1);
+    return last === s.day ? `${fmtDay(s.day, { weekday: 'short', day: 'numeric', month: 'short' })} · toată ziua` : `${fmtDay(s.day, { day: 'numeric', month: 'short' })} – ${fmtDay(last, { day: 'numeric', month: 'short' })} · zile întregi`;
+  }
+  return `${fmtDay(s.day, { weekday: 'short', day: 'numeric', month: 'short' })} · ${toTime(s.minutes)}–${toTime(e.minutes)}`;
+};
+---
+
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <title>Programări · {business.name}</title>
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <Font cssVariable="--font-display" preload />
+  </head>
+  <body class="adm">
+    {
+      !configured || !logged ? (
+        <main class="login">
+          <Logo variant="lockup" link={false} width={220} class="login-logo" />
+          {!configured ? (
+            <p class="login-note">
+              Administrarea nu e activă: setează <code>ADMIN_PASSWORD</code> în Netlify (Project configuration → Environment variables), apoi redeploy.
+            </p>
+          ) : (
+            <form method="post" action={api} class="login-form">
+              <p class="eyebrow-s">Doar pentru {business.owner}</p>
+              {flash && <p class:list={['flash', { 'is-error': !flash.ok }]} role="status">{flash.text}</p>}
+              <input type="hidden" name="action" value="login" />
+              <label class="field">
+                <span>Parola</span>
+                <input type="password" name="password" autocomplete="current-password" required autofocus />
+              </label>
+              <button class="btn-main" type="submit">Intră</button>
+            </form>
+          )}
+        </main>
+      ) : (
+        <div class:list={['app', `view-${view}`, { 'has-sel': !!selected }]}>
+          {/* ================= Calculator: meniul din stânga ================= */}
+          <aside class="side">
+            <a href={home} class="side-logo"><Image src={wordmark} alt={business.name} height={40} densities={[1, 2]} /></a>
+            <nav>
+              <a class:list={{ on: view === 'zi' || view === 'adauga' }} href={href({ v: 'zi' })}><AdminIcon name="cal" /> Calendar</a>
+              <a class:list={{ on: view === 'cereri' }} href={href({ v: 'cereri', zi: null })}>
+                <AdminIcon name="bell" /> De confirmat {pendingAll.length > 0 && <i>{pendingAll.length}</i>}
+              </a>
+              <a class:list={{ on: view === 'toate' }} href={href({ v: 'toate', zi: null })}><AdminIcon name="list" /> Toate programările</a>
+              <a class:list={{ on: view === 'blocari' }} href={href({ v: 'blocari' })}><AdminIcon name="lock" /> Zile și ore blocate</a>
+              <a href={`${home}whatsapp/`}><AdminIcon name="wa" /> WhatsApp</a>
+              <a href="/" target="_blank" rel="noopener noreferrer"><AdminIcon name="globe" /> Vezi site-ul</a>
+            </nav>
+            <form method="post" action={api} class="side-out">
+              <input type="hidden" name="action" value="logout" />
+              <button type="submit"><AdminIcon name="out" /> Ieși</button>
+            </form>
+          </aside>
+
+          {/* ================= Telefon: bara de sus ================= */}
+          <header class="m-top">
+            <a href={home} class="m-logo"><Image src={wordmark} alt={business.name} height={28} densities={[1, 2, 3]} /></a>
+            <a class="m-bell" href={href({ v: 'cereri', zi: null })} aria-label={`${pendingAll.length} cereri de confirmat`}>
+              <AdminIcon name="bell" size={18} />
+              {pendingAll.length > 0 && <i>{pendingAll.length}</i>}
+            </a>
+          </header>
+
+          <main class="main">
+            {flash && <p class:list={['flash', { 'is-error': !flash.ok }]} role="status" data-flash>{flash.text}</p>}
+            {dbError && <p class="flash is-error">{dbError}</p>}
+
+            {/* ---------- Telefon: ziua ---------- */}
+            {view === 'zi' && (
+              <section class="m-day">
+                <div class="m-dayhead">
+                  <a class="ibtn" href={href({ zi: addDays(day, -1) })} aria-label="Ziua anterioară"><AdminIcon name="left" size={16} /></a>
+                  <div>
+                    <b>{day === today ? 'Azi, ' + fmtDay(day, { day: 'numeric', month: 'long' }) : longDay(day)}</b>
+                    <small>
+                      {dayActive.length === 1 ? '1 programare' : `${dayActive.length} programări`} · {lei(sum(dayActive))}
+                      {dayPending > 0 && <em> · {dayPending} de confirmat</em>}
+                    </small>
+                  </div>
+                  <a class="ibtn" href={href({ zi: addDays(day, 1) })} aria-label="Ziua următoare"><AdminIcon name="right" size={16} /></a>
+                </div>
+                <div class="m-strip">
+                  {strip.map((d) => (
+                    <a class:list={['m-sd', { on: d === day, off: isClosed(d), today: d === today }]} href={href({ zi: d })}>
+                      <small>{cap(fmtDay(d, { weekday: 'short' })).replace('.', '')}</small>
+                      <b>{fmtDay(d, { day: 'numeric' })}</b>
+                      <i>{isClosed(d) ? '–' : countOn(d) || '·'}</i>
+                    </a>
+                  ))}
+                </div>
+                <div class="rows">
+                  {rows.length === 0 && <p class="empty">{daySchedule ? 'Nicio programare.' : 'Închis în ziua asta.'}</p>}
+                  {rows.map((r) =>
+                    r.kind === 'booking' ? (
+                      <BookingRow b={r.b} time={hhmm(r.b)} href={href({ id: r.b.id })} api={api} ret={ret} selected={r.b.id === selId} />
+                    ) : r.kind === 'block' ? (
+                      <a class="row block" href={href({ v: 'blocari' })}>
+                        <span class="row-t"><b>{toTime(r.at)}</b><small>{r.end >= 1440 ? '' : toTime(r.end)}</small></span>
+                        <span class="row-who"><b>{r.b.note || 'Blocat'}</b>{r.end - r.at >= 1440 && <small>toată ziua</small>}</span>
+                        <AdminIcon name="lock" size={14} />
+                      </a>
+                    ) : (
+                      <a class="gap" href={href({ v: 'adauga', ora: toTime(r.at) })}>
+                        <span>{toTime(r.at)}</span>
+                        <i>liber până la {toTime(r.end)}</i>
+                        <AdminIcon name="plus" size={14} />
+                      </a>
+                    ),
+                  )}
+                </div>
+              </section>
+            )}
+
+            {/* ---------- Calculator: săptămâna ---------- */}
+            {(view === 'zi' || view === 'adauga' || view === 'blocari') && (
+              <section class="week">
+                <div class="week-bar">
+                  <div class="week-nav">
+                    <a class="ibtn" href={href({ zi: addDays(monday, -7), id: null })} aria-label="Săptămâna trecută"><AdminIcon name="left" size={16} /></a>
+                    <h1>
+                      {fmtDay(weekDays[0], { day: 'numeric' })} – {fmtDay(weekDays[5], { day: 'numeric', month: 'long' })}
+                    </h1>
+                    <a class="ibtn" href={href({ zi: addDays(monday, 7), id: null })} aria-label="Săptămâna viitoare"><AdminIcon name="right" size={16} /></a>
+                    {!weekDays.includes(today) && <a class="chip" href={href({ zi: today, id: null })}>Azi</a>}
+                  </div>
+                  <p class="week-sum"><b>{weekActive.length}</b> programări <b>{lei(sum(weekActive))}</b></p>
+                  <a class="btn-main btn-sm" href={href({ v: 'adauga', id: null })}><AdminIcon name="plus" size={16} /> Programare nouă</a>
+                </div>
+                <div class="grid" style={`--h:${y(CLOSE)}px`}>
+                  <div class="grid-hours">
+                    {gridHours.map((h) => <span style={`top:${y(h * 60)}px`}>{String(h).padStart(2, '0')}:00</span>)}
+                  </div>
+                  {weekCols.map((c) => (
+                    <div class:list={['col', { 'is-today': c.d === today }]}>
+                      <a class:list={['col-head', { on: c.d === day }]} href={href({ zi: c.d, id: null })}>
+                        <small>{fmtDay(c.d, { weekday: 'long' })}</small>
+                        <b>{fmtDay(c.d, { day: 'numeric' })}</b>
+                      </a>
+                      <div class="col-body">
+                        {!c.sch ? (
+                          <div class="closed" style={`top:0;height:${y(CLOSE)}px`}>închis</div>
+                        ) : (
+                          <>
+                            {toMinutes(c.sch.opens) > OPEN && <div class="closed" style={`top:0;height:${y(toMinutes(c.sch.opens))}px`} />}
+                            {toMinutes(c.sch.closes) < CLOSE && (
+                              <div class="closed" style={`top:${y(toMinutes(c.sch.closes))}px;height:${y(CLOSE) - y(toMinutes(c.sch.closes))}px`}>închis</div>
+                            )}
+                          </>
+                        )}
+                        {c.d === today && now.minutes > OPEN && now.minutes < CLOSE && <span class="now" style={`top:${y(now.minutes)}px`} />}
+                        {c.blocks.map(({ b, r }) => (
+                          <a class="ev block" href={href({ v: 'blocari', zi: c.d, id: null })} style={`top:${y(r[0])}px;height:${Math.max(18, y(r[1]) - y(r[0]) - 2)}px`}>
+                            <b>{b.note || 'Blocat'}</b>
+                          </a>
+                        ))}
+                        {c.items.map((b) => {
+                          const r = clip(b, c.d)!;
+                          const h = y(r[1]) - y(r[0]) - 2;
+                          return (
+                            <a class:list={['ev', b.status, { sel: b.id === selId, short: h < 40 }]} href={href({ zi: c.d, id: b.id, v: 'zi' })} style={`top:${y(r[0])}px;height:${Math.max(18, h)}px`}>
+                              <b>{b.name}</b>
+                              <span>{toTime(r[0])} · {b.service}</span>
+                            </a>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* ---------- Toate / De confirmat ---------- */}
+            {(view === 'toate' || view === 'cereri') && (
+              <section class="list">
+                <div class="seg">
+                  <a class:list={{ on: view === 'toate' }} href={href({ v: 'toate', zi: null })}>Următoarele</a>
+                  <a class:list={{ on: view === 'cereri' }} href={href({ v: 'cereri', zi: null })}>
+                    De confirmat {pendingAll.length > 0 && <i>{pendingAll.length}</i>}
+                  </a>
+                </div>
+                {groups.length === 0 && <p class="empty">{view === 'cereri' ? 'Nicio cerere de confirmat.' : 'Nicio programare în următoarele 60 de zile.'}</p>}
+                {groups.map((g) => {
+                  const act = g.items.filter(active);
+                  return (
+                    <div class="group">
+                      <p class="group-h">
+                        <b>{relDay(g.day)}</b> {g.day === today || g.day === addDays(today, 1) ? fmtDay(g.day, { weekday: 'long', day: 'numeric', month: 'long' }) : fmtDay(g.day, { day: 'numeric', month: 'long' })}
+                        <span>{act.length} · {lei(sum(act))}</span>
+                      </p>
+                      {g.items.map((b) => (
+                        <BookingRow b={b} time={hhmm(b)} href={href({ id: b.id })} api={api} ret={ret} selected={b.id === selId} />
+                      ))}
+                    </div>
+                  );
+                })}
+              </section>
+            )}
+
+            {/* ---------- Telefon: mai mult ---------- */}
+            {view === 'mai' && (
+              <section class="more">
+                <a href={`${home}whatsapp/`}><AdminIcon name="wa" /> WhatsApp (legătura și mesajul de test)</a>
+                <a href="/" target="_blank" rel="noopener noreferrer"><AdminIcon name="globe" /> Vezi site-ul</a>
+                <form method="post" action={api}>
+                  <input type="hidden" name="action" value="logout" />
+                  <button type="submit"><AdminIcon name="out" /> Ieși din cont</button>
+                </form>
+              </section>
+            )}
+          </main>
+
+          {/* ================= Panoul din dreapta (calculator) / ecranele de formular (telefon) ================= */}
+          <aside class:list={['panel', { 'is-form': view === 'adauga' || view === 'blocari' }]}>
+            {view === 'adauga' ? (
+              <section class="pane">
+                <h2>Programare nouă</h2>
+                <p class="muted">Pentru cine sună sau vine direct. E confirmată din start; dacă pui emailul, clientul primește confirmarea.</p>
+                <form method="post" action={api} class="form">
+                  <input type="hidden" name="action" value="add" />
+                  <input type="hidden" name="ret" value={ret} />
+                  <label class="field">
+                    <span>Serviciul</span>
+                    <select name="service" required>
+                      {serviceGroups.map((g) => (
+                        <optgroup label={g.title}>
+                          {g.services.map((s) => <option value={s.name}>{s.name} · {s.price} lei · {s.duration} min</option>)}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </label>
+                  <div class="field-row">
+                    <label class="field"><span>Ziua</span><input type="date" name="zi" value={day} required /></label>
+                    <label class="field"><span>Ora</span><input type="time" name="ora" step="300" value={prefillTime} required /></label>
+                  </div>
+                  <label class="field"><span>Nume</span><input name="name" autocomplete="off" required maxlength="80" /></label>
+                  <label class="field"><span>Telefon</span><input name="phone" type="tel" autocomplete="off" required /></label>
+                  <label class="field"><span>Email (opțional)</span><input name="email" type="email" autocomplete="off" /></label>
+                  <button class="btn-main" type="submit"><AdminIcon name="check" size={16} /> Salvează</button>
+                  <a class="btn-ghost" href={href({ v: 'zi' })}>Renunță</a>
+                </form>
+              </section>
+            ) : view === 'blocari' ? (
+              <section class="pane">
+                <h2>Zile și ore blocate</h2>
+                <p class="muted">În orele blocate clienții nu se pot programa pe site.</p>
+                <details class="box" open>
+                  <summary>Un interval dintr-o zi (pauză, treabă)</summary>
+                  <form method="post" action={api} class="form">
+                    <input type="hidden" name="action" value="block" />
+                    <input type="hidden" name="ret" value={ret} />
+                    <label class="field"><span>Ziua</span><input type="date" name="zi" value={day} required /></label>
+                    <div class="field-row">
+                      <label class="field"><span>De la</span><input type="time" name="de" step="900" required /></label>
+                      <label class="field"><span>Până la</span><input type="time" name="pana" step="900" required /></label>
+                    </div>
+                    <label class="field"><span>Notă (opțional)</span><input name="nota" maxlength="120" placeholder="ex. pauză de prânz" /></label>
+                    <button class="btn-main" type="submit"><AdminIcon name="lock" size={16} /> Blochează</button>
+                  </form>
+                </details>
+                <details class="box">
+                  <summary>Zile întregi (concediu, sărbători)</summary>
+                  <form method="post" action={api} class="form">
+                    <input type="hidden" name="action" value="block" />
+                    <input type="hidden" name="toata" value="1" />
+                    <input type="hidden" name="ret" value={ret} />
+                    <div class="field-row">
+                      <label class="field"><span>De la</span><input type="date" name="zi" value={day} required /></label>
+                      <label class="field"><span>Până la (inclusiv)</span><input type="date" name="zi_final" value={day} required /></label>
+                    </div>
+                    <label class="field"><span>Notă (opțional)</span><input name="nota" maxlength="120" placeholder="ex. concediu" /></label>
+                    <button class="btn-main" type="submit"><AdminIcon name="lock" size={16} /> Blochează zilele</button>
+                  </form>
+                </details>
+                <p class="pane-h">Blocate de acum încolo</p>
+                {upcomingBlocks.length === 0 && <p class="muted">Nimic blocat.</p>}
+                <ul class="blocks">
+                  {upcomingBlocks.map((b) => (
+                    <li>
+                      <span><b>{blockLabel(b)}</b>{b.note && <small>{b.note}</small>}</span>
+                      <form method="post" action={api} data-confirm="Deblochezi intervalul? Clienții se vor putea programa din nou.">
+                        <input type="hidden" name="action" value="unblock" />
+                        <input type="hidden" name="id" value={b.id} />
+                        <input type="hidden" name="ret" value={ret} />
+                        <button class="btn-ghost btn-sm" type="submit">Deblochează</button>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+                {business.closedDays.some((d) => d >= today) && (
+                  <p class="muted small">
+                    Închise direct din site (nu se deblochează de aici):{' '}
+                    {business.closedDays.filter((d) => d >= today).map((d) => fmtDay(d, { day: 'numeric', month: 'short' })).join(', ')}.
+                  </p>
+                )}
+              </section>
+            ) : (
+              <section class="pane pane-pending">
+                <h2>De confirmat</h2>
+                {pendingAll.length === 0 ? (
+                  <p class="muted">Nicio cerere nouă. Când un client cere o oră, apare aici (și primești mesaj pe WhatsApp).</p>
+                ) : (
+                  pendingAll.map((b) => (
+                    <div class="req">
+                      <a href={href({ zi: startOf(b).day, id: b.id, v: 'zi' })}>
+                        <b>{b.name}</b>
+                        <span>{relDay(startOf(b).day)}, {fmtDay(startOf(b).day, { day: 'numeric', month: 'short' })} · {hhmm(b)} · {b.service} · {b.price} lei</span>
+                      </a>
+                      <div class="req-acts">
+                        <form method="post" action={api}>
+                          <input type="hidden" name="action" value="confirm" />
+                          <input type="hidden" name="id" value={b.id} />
+                          <input type="hidden" name="ret" value={ret} />
+                          <button class="btn-main btn-sm" type="submit"><AdminIcon name="check" size={15} /> Confirmă</button>
+                        </form>
+                        <form method="post" action={api} data-confirm={`Refuzi cererea lui ${b.name}? Clientul primește email.`}>
+                          <input type="hidden" name="action" value="decline" />
+                          <input type="hidden" name="id" value={b.id} />
+                          <input type="hidden" name="ret" value={ret} />
+                          <button class="btn-ghost btn-sm" type="submit"><AdminIcon name="x" size={15} /> Refuză</button>
+                        </form>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </section>
+            )}
+          </aside>
+
+          {/* ================= Detaliile unei programări (panou pe calculator, foaie de jos pe telefon) ================= */}
+          {selected && (
+            <>
+              <a class="sheet-dim" href={href({ id: null })} aria-label="Închide" />
+              <section class="sheet" aria-label="Detaliile programării">
+                <a class="sheet-close" href={href({ id: null })} aria-label="Închide"><AdminIcon name="x" size={18} /></a>
+                <p class:list={['pill', selected.status]}>{STATUS[selected.status]}</p>
+                <h2>{selected.name}</h2>
+                <p class="sheet-when">
+                  {longDay(startOf(selected).day)} · {hhmm(selected)}–{toTime(local(new Date(selected.ends_at)).minutes)}
+                </p>
+                <dl>
+                  <div><dt>Serviciul</dt><dd>{selected.service} · {selected.duration} min</dd></div>
+                  <div><dt>Preț</dt><dd>{selected.price} lei</dd></div>
+                  <div><dt>Telefon</dt><dd><a href={telHref(selected.phone)}>{selected.phone}</a></dd></div>
+                  {selected.email && <div><dt>Email</dt><dd><a href={`mailto:${selected.email}`}>{selected.email}</a></dd></div>}
+                  <div>
+                    <dt>{selected.source === 'admin' ? 'Adăugată de tine' : 'Cerere de pe site'}</dt>
+                    <dd>{cap(fmtDay(local(new Date(selected.created_at)).day, { day: 'numeric', month: 'short' }))}, {toTime(local(new Date(selected.created_at)).minutes)}</dd>
+                  </div>
+                  {selected.status === 'pending' && minutesLeft > 0 && (
+                    <div><dt>Expiră</dt><dd class="wait">în {minutesLeft >= 120 ? `${Math.round(minutesLeft / 60)} ore` : `${minutesLeft} min`}, dacă nu răspunzi</dd></div>
+                  )}
+                </dl>
+                {selected.status === 'pending' && inFuture && (
+                  <div class="sheet-acts">
+                    <form method="post" action={api}>
+                      <input type="hidden" name="action" value="confirm" />
+                      <input type="hidden" name="id" value={selected.id} />
+                      <input type="hidden" name="ret" value={ret} />
+                      <button class="btn-main" type="submit"><AdminIcon name="check" size={16} /> Confirmă</button>
+                    </form>
+                    <form method="post" action={api} data-confirm={`Refuzi cererea lui ${selected.name}? Clientul primește email.`}>
+                      <input type="hidden" name="action" value="decline" />
+                      <input type="hidden" name="id" value={selected.id} />
+                      <input type="hidden" name="ret" value={ret} />
+                      <button class="btn-ghost" type="submit"><AdminIcon name="x" size={16} /> Refuză</button>
+                    </form>
+                  </div>
+                )}
+                <div class="sheet-acts">
+                  <a class="btn-ghost" href={telHref(selected.phone)}><AdminIcon name="phone" size={16} /> Sună</a>
+                  <a class="btn-ghost" href={waHref(selected.phone)} target="_blank" rel="noopener noreferrer"><AdminIcon name="wa" size={16} /> WhatsApp</a>
+                </div>
+                {selected.status === 'confirmed' && inFuture && (
+                  <form method="post" action={api} data-confirm={`Anulezi programarea lui ${selected.name}? Clientul primește email.`}>
+                    <input type="hidden" name="action" value="cancel" />
+                    <input type="hidden" name="id" value={selected.id} />
+                    <input type="hidden" name="ret" value={ret} />
+                    <button class="btn-danger" type="submit"><AdminIcon name="ban" size={16} /> Anulează programarea</button>
+                  </form>
+                )}
+                {history.length > 0 && (
+                  <>
+                    <p class="pane-h">Alte programări ale clientului</p>
+                    <ul class="hist">
+                      {history.map((h) => (
+                        <li>
+                          <span>{fmtDay(startOf(h).day, { day: 'numeric', month: 'short', year: startOf(h).day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' })}</span>
+                          {h.service}
+                          <b>{h.status === 'confirmed' ? `${h.price} lei` : STATUS[h.status].toLowerCase()}</b>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </section>
+            </>
+          )}
+
+          {/* ================= Telefon: meniul de jos ================= */}
+          <nav class="tab" aria-label="Meniu">
+            <a class:list={{ on: view === 'zi' }} href={href({ v: 'zi', zi: null })}><AdminIcon name="cal" size={20} />Azi</a>
+            <a class:list={{ on: view === 'toate' || view === 'cereri' }} href={href({ v: 'toate', zi: null })}>
+              <AdminIcon name="list" size={20} />Toate{pendingAll.length > 0 && <i>{pendingAll.length}</i>}
+            </a>
+            <a class:list={['tab-fab', { on: view === 'adauga' }]} href={href({ v: 'adauga' })} aria-label="Programare nouă"><AdminIcon name="plus" size={24} /></a>
+            <a class:list={{ on: view === 'blocari' }} href={href({ v: 'blocari' })}><AdminIcon name="lock" size={20} />Blocări</a>
+            <a class:list={{ on: view === 'mai' }} href={href({ v: 'mai' })}><AdminIcon name="more" size={20} />Mai mult</a>
+          </nav>
+        </div>
+      )
+    }
+
+    <script>
+      // Confirmare înainte de refuz / anulare / deblocare.
+      document.querySelectorAll<HTMLFormElement>('form[data-confirm]').forEach((f) =>
+        f.addEventListener('submit', (e) => {
+          if (!confirm(f.dataset.confirm)) e.preventDefault();
+        }),
+      );
+      // Mesajul de după o acțiune nu mai apare la reîncărcare.
+      const url = new URL(location.href);
+      if (url.searchParams.has('ok') || url.searchParams.has('eroare')) {
+        url.searchParams.delete('ok');
+        url.searchParams.delete('eroare');
+        history.replaceState(null, '', url);
+      }
+      // Programările noi apar singure: pagina se reîncarcă la 2 minute, dacă nu completezi ceva.
+      if (document.querySelector('.app')) {
+        setInterval(() => {
+          const busy = document.activeElement?.matches('input, select, textarea') || document.querySelector('details[open] input:not([type=hidden]):focus');
+          if (!busy && document.visibilityState === 'visible' && !document.querySelector('.view-adauga, .view-blocari')) location.reload();
+        }, 120_000);
+      }
+    </script>
+  </body>
+</html>

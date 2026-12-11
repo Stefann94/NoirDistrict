@@ -27,6 +27,17 @@ function equal(a: string, b: string) {
 
 export const adminConfigured = () => !!getSecret('ADMIN_PASSWORD');
 
+/** Partea ascunsă din adresă (ADMIN_PATH), doar litere mici, cifre și cratimă; altfel null. */
+export function adminSlug() {
+  const p = getSecret('ADMIN_PATH')?.trim().replace(/^\/+|\/+$/g, '') ?? '';
+  return /^[a-z0-9-]{6,64}$/.test(p) ? p : null;
+}
+/** Adresa paginii de administrare: cea ascunsă, dacă e setată; altfel /admin/. */
+export const adminHome = () => {
+  const slug = adminSlug();
+  return slug ? `/${slug}/` : '/admin/';
+};
+
 export async function isAdmin(cookies: AstroCookies) {
   const secret = getSecret('ADMIN_PASSWORD');
   const value = cookies.get(COOKIE)?.value;

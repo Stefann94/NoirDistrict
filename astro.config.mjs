@@ -28,6 +28,9 @@ export default defineConfig({
       // Parola paginii de administrare (/admin) și cheia cu care funcția programată pornește mementourile zilnice.
       ADMIN_PASSWORD: envField.string({ context: 'server', access: 'secret', optional: true }),
       CRON_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
+      // Adresa ascunsă a administrării (ex. „culise-7k3q” → ndobarbershop.ro/culise-7k3q/). Dacă e setată,
+      // /admin/ nu mai există (404). Stă doar aici, nu în cod: repo-ul e public.
+      ADMIN_PATH: envField.string({ context: 'server', access: 'secret', optional: true }),
     },
   },
   build: {

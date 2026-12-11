@@ -1,0 +1,49 @@
+---
+// Un rând de programare în administrare (lista zilei și lista tuturor programărilor).
+// Atingerea rândului deschide detaliile; cererile noi au Confirmă / Refuză direct în rând.
+import type { Booking } from '../../lib/store';
+import AdminIcon from './AdminIcon.astro';
+
+interface Props {
+  b: Booking;
+  time: string;
+  href: string;
+  api: string;
+  ret: string;
+  selected?: boolean;
+}
+const { b, time, href, api, ret, selected = false } = Astro.props;
+const TAG: Partial<Record<Booking['status'], string>> = { cancelled: 'anulată', declined: 'refuzată', expired: 'expirată' };
+---
+
+<div class:list={['row', b.status, { 'is-sel': selected }]}>
+  <a class="row-link" href={href}>
+    <span class="row-t"><b>{time}</b><small>{b.duration}′</small></span>
+    <span class="row-who">
+      <b>{b.name}</b>
+      <small>{b.service} · {b.price} lei</small>
+    </span>
+  </a>
+  {
+    b.status === 'pending' ? (
+      <span class="row-acts">
+        <form method="post" action={api} data-confirm={`Refuzi cererea lui ${b.name} (${time})? Clientul primește email.`}>
+          <input type="hidden" name="action" value="decline" />
+          <input type="hidden" name="id" value={b.id} />
+          <input type="hidden" name="ret" value={ret} />
+          <button class="ibtn" type="submit" aria-label={`Refuză cererea lui ${b.name}`}><AdminIcon name="x" size={16} /></button>
+        </form>
+        <form method="post" action={api}>
+          <input type="hidden" name="action" value="confirm" />
+          <input type="hidden" name="id" value={b.id} />
+          <input type="hidden" name="ret" value={ret} />
+          <button class="ibtn is-yes" type="submit" aria-label={`Confirmă cererea lui ${b.name}`}><AdminIcon name="check" size={16} /></button>
+        </form>
+      </span>
+    ) : TAG[b.status] ? (
+      <span class="row-tag">{TAG[b.status]}</span>
+    ) : (
+      <span class="row-dot" aria-label="confirmată" />
+    )
+  }
+</div>

@@ -2,29 +2,39 @@
 // confirmare / refuz / anulare, programare adăugată de Orlando (ex. primită la telefon), ore blocate.
 // Fiecare acțiune verifică sesiunea; cererile trebuie să vină de pe site (protecție CSRF).
 import type { APIRoute } from 'astro';
-import { isAdmin, login, logout } from '../../lib/admin-auth';
+import { adminHome, isAdmin, login, logout } from '../../lib/admin-auth';
+import { isAdminParam, notFound } from '../../lib/not-found';
 import { checkEmail, checkName, checkPhone } from '../../scripts/validate';
-import { isDayKey, isRealDay, toInstant, toMinutes } from '../../lib/schedule';
+import { addDays, isDayKey, isRealDay, toInstant, toMinutes } from '../../lib/schedule';
 import { SlotTaken, store } from '../../lib/store';
 import { emailClient } from '../../lib/notify';
 import { clientIp, interval, limited, manageUrl, sameOrigin, services } from '../../lib/booking-server';
 
 export const prerender = false;
 
-const back = (day: string | null, message: string, ok = true) => {
+/** Înapoi în administrare, pe același ecran (v = ecranul, zi, id = programarea deschisă), cu un mesaj. */
+const redirectTo = (state: URLSearchParams, message: string, ok: boolean) => {
   const url = new URLSearchParams();
-  if (day) url.set('zi', day);
+  for (const k of ['v', 'zi', 'id']) {
+    const v = state.get(k);
+    if (v && /^[a-z0-9-]{1,40}$/i.test(v)) url.set(k, v);
+  }
   url.set(ok ? 'ok' : 'eroare', message);
-  return new Response(null, { status: 303, headers: { Location: `/admin/?${url}`, 'Cache-Control': 'no-store' } });
+  return new Response(null, { status: 303, headers: { Location: `${adminHome()}?${url}`, 'Cache-Control': 'no-store' } });
 };
 const isTime = (s: string) => /^\d{2}:\d{2}$/.test(s) && toMinutes(s) < 24 * 60;
 
-export const POST: APIRoute = async ({ request, url, cookies, clientAddress }) => {
+export const POST: APIRoute = async ({ request, url, cookies, clientAddress, params }) => {
+  if (!isAdminParam(params.admin, adminHome())) return notFound(url);
   if (!sameOrigin(request, url)) return new Response('Cerere nepermisă.', { status: 403 });
   const form = await request.formData();
   const field = (name: string) => String(form.get(name) ?? '').trim();
   const action = field('action');
   const day = isDayKey(field('zi')) && isRealDay(field('zi')) ? field('zi') : null;
+  // Ecranul de pe care a venit cererea (din câmpul ascuns „ret”), ca să ne întoarcem tot acolo.
+  const state = new URLSearchParams(field('ret'));
+  if (day && !state.get('zi')) state.set('zi', day);
+  const back = (_day: string | null, message: string, ok = true) => redirectTo(state, message, ok);
 
   if (action === 'login') {
     if (limited(`admin-login:${clientIp(request, () => clientAddress)}`, 8, 15 * 60_000)) {
@@ -78,7 +88,22 @@ export const POST: APIRoute = async ({ request, url, cookies, clientAddress }) =
         expires_at: null,
       });
       const notified = await emailClient('confirmed', booking, manageUrl(url.origin, booking.token));
+      state.set('zi', day);
+      state.set('id', booking.id);
+      state.delete('v');
       return back(day, `Programare adăugată: ${booking.name}, ora ${time}${notified ? ' (clientul a primit email)' : ''}.`);
+    }
+
+    if (action === 'block' && field('toata') === '1') {
+      // Zile întregi (concediu, sărbători): de la `zi` până la `zi_final` inclusiv.
+      const last = isDayKey(field('zi_final')) && isRealDay(field('zi_final')) ? field('zi_final') : day;
+      if (!day || !last || last < day || last > addDays(day, 60)) return back(day, 'Alege zilele (cel mult 60).', false);
+      await store().addBlock({
+        starts_at: toInstant(day, 0).toISOString(),
+        ends_at: toInstant(addDays(last, 1), 0).toISOString(),
+        note: field('nota').slice(0, 120) || null,
+      });
+      return back(day, last === day ? 'Ziua a fost blocată.' : 'Zilele au fost blocate.');
     }
 
     if (action === 'block') {

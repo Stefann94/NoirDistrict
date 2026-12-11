@@ -5,7 +5,8 @@ import { Font } from 'astro:assets';
 import '../../styles/global.css';
 import '../../styles/admin.css';
 import { business } from '../../data/business';
-import { isAdmin } from '../../lib/admin-auth';
+import { adminHome, isAdmin } from '../../lib/admin-auth';
+import { isAdminParam, notFound } from '../../lib/not-found';
 import { sameOrigin } from '../../lib/booking-server';
 import { appSecret, prepare, sendTemplate, status, verifyToken, waConfig } from '../../lib/whatsapp';
 
@@ -13,9 +14,11 @@ export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
 Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
 
-if (!(await isAdmin(Astro.cookies))) return Astro.redirect('/admin/', 303);
+const home = adminHome();
+if (!isAdminParam(Astro.params.admin, home)) return notFound(Astro.url);
+if (!(await isAdmin(Astro.cookies))) return Astro.redirect(home, 303);
 
-const back = (ok: boolean, text: string) => Astro.redirect(`${Astro.url.pathname}?${ok ? 'ok' : 'eroare'}=${encodeURIComponent(text)}`, 303);
+const back = (ok: boolean, text: string) => Astro.redirect(`${home}whatsapp/?${ok ? 'ok' : 'eroare'}=${encodeURIComponent(text)}`, 303);
 
 if (Astro.request.method === 'POST') {
   if (!sameOrigin(Astro.request, Astro.url)) return new Response('Cerere nepermisă.', { status: 403 });
@@ -76,7 +79,7 @@ const ready = info?.templates.every((t) => t.status === 'APPROVED');
   <body class="admin">
     <header class="admin-top">
       <p class="admin-brand">{business.name} <span>WhatsApp</span></p>
-      <a class="admin-link" href="/admin/">Programări</a>
+      <a class="admin-link" href={home}>Programări</a>
     </header>
 
     <main class="admin-main">

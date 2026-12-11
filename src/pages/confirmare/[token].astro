@@ -10,12 +10,14 @@ import { business } from '../../data/business';
 import { store, NotConfigured, type Booking } from '../../lib/store';
 import { isToken, orlandoDecides, ORLANDO_MOVES, sameOrigin, STATUS_LABEL, sweepExpired, type OrlandoAction } from '../../lib/booking-server';
 import { describeWhen } from '../../lib/notify';
+import { adminHome } from '../../lib/admin-auth';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
 Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
 Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 
+const home = adminHome();
 const token = Astro.params.token ?? '';
 let booking: Booking | null = null;
 let problem = '';
@@ -85,7 +87,7 @@ const digits = booking?.phone.replace(/\D/g, '') ?? '';
   <body class="admin">
     <header class="admin-top">
       <p class="admin-brand">{business.name} <span>Cerere</span></p>
-      <a class="admin-link" href="/admin/">Toate programările</a>
+      <a class="admin-link" href={home}>Toate programările</a>
     </header>
 
     <main class="admin-main">
@@ -135,7 +137,7 @@ const digits = booking?.phone.replace(/\D/g, '') ?? '';
 
           {(booking.status === 'expired' || booking.status === 'declined') && (
             <p class="confirm-hint">
-              Dacă vrei totuși să-l primești, sună-l și adaug-o din <a href="/admin/">administrare</a> (dacă ora e încă liberă).
+              Dacă vrei totuși să-l primești, sună-l și adaug-o din <a href={home}>administrare</a> (dacă ora e încă liberă).
             </p>
           )}
         </section>

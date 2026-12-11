@@ -76,6 +76,8 @@ interface Store {
   /** Cererile neconfirmate la timp devin „expired” (o singură dată fiecare); le întoarce, pentru anunțuri. */
   expireDue(now: string): Promise<Booking[]>;
   list(from: string, to: string): Promise<Booking[]>;
+  /** Ultimele programări ale unui client (după telefon), cele mai noi primele. */
+  history(phone: string, limit: number): Promise<Booking[]>;
   dueReminders(from: string, to: string): Promise<Booking[]>;
   markReminded(id: string): Promise<void>;
   blocks(from: string, to: string): Promise<Block[]>;
@@ -135,6 +137,9 @@ function supabaseStore(db: SupabaseClient): Store {
     },
     async list(from, to) {
       return must(await db.from('bookings').select().lt('starts_at', to).gte('starts_at', from).order('starts_at')) as Booking[];
+    },
+    async history(phone, limit) {
+      return must(await db.from('bookings').select().eq('phone', phone).order('starts_at', { ascending: false }).limit(limit)) as Booking[];
     },
     async dueReminders(from, to) {
       return must(
@@ -215,6 +220,13 @@ function memoryStore(): Store {
       return bookings
         .filter((b) => b.starts_at >= from && b.starts_at < to)
         .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+        .map((b) => ({ ...b }));
+    },
+    async history(phone, limit) {
+      return bookings
+        .filter((b) => b.phone === phone)
+        .sort((a, b) => b.starts_at.localeCompare(a.starts_at))
+        .slice(0, limit)
         .map((b) => ({ ...b }));
     },
     async dueReminders(from, to) {
